@@ -760,13 +760,43 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 am.textAlign = 'center'; am.textBaseline = 'middle'; am.direction = 'rtl'; am.fillStyle = state.arColor;
                 const firstLineY = arLines.length > 1 ? arCy - ((arLines.length - 1) * arLineHeight) / 2 : arCy;
                 arLines.forEach((line, idx) => am.fillText(line, cx, firstLineY + idx * arLineHeight));
+                const intersectionMarks = document.createElement('canvas');
+                intersectionMarks.width = W; intersectionMarks.height = H;
+                extractArabicMarks(am, intersectionMarks, arSize, {
+                    x: cx - Math.max(arWidth, enMetrics.totalW) / 2 - arSize,
+                    y: firstLineY - arSize * 1.4,
+                    width: Math.max(arWidth, enMetrics.totalW) + arSize * 2,
+                    height: arBlockH + arSize * 2.8,
+                });
                 em.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
                 em.textAlign = 'center'; em.textBaseline = 'middle'; em.fillStyle = '#fff';
                 letterBoxes.forEach((box) => { if (!box.isSpace) em.fillText(box.char, box.centerX, cy); });
-                // Over-under order changes per real letter. Intersections are
-                // derived from glyph alpha, so dots and Arabic marks are retained.
-                letterBoxes.forEach((box) => {
-                    if (!box.isSpace && box.ordinal % 2 === 0) {
+                // Count only actual glyph intersections. Arabic travels RTL,
+                // so its first crossing is the rightmost intersected Latin letter.
+                const overlapBoundsTop = Math.max(0, Math.floor(Math.min(cy - enMetrics.maxAsc, arCy - arBlockH / 2) - arSize * 0.2));
+                const overlapBoundsBottom = Math.min(H, Math.ceil(Math.max(cy + enMetrics.maxDesc, arCy + arBlockH / 2) + arSize * 0.2));
+                const intersectedLetters = [];
+                letterBoxes.filter((box) => !box.isSpace).forEach((box) => {
+                    const left = Math.max(0, Math.floor(box.x));
+                    const right = Math.min(W, Math.ceil(box.x + box.width));
+                    const top = overlapBoundsTop;
+                    const height = overlapBoundsBottom - top;
+                    if (right <= left || height <= 0) return;
+                    const a = am.getImageData(left, top, right - left, height).data;
+                    const e = em.getImageData(left, top, right - left, height).data;
+                    const d = intersectionMarks.getContext('2d').getImageData(left, top, right - left, height).data;
+                    let overlap = 0;
+                    for (let p = 3; p < a.length; p += 4) {
+                        if (a[p] > 80 && e[p] > 80 && d[p] < 40) overlap++;
+                    }
+                    if (overlap >= Math.max(8, Math.floor(arSize * enSize * 0.00012))) {
+                        intersectedLetters.push(box);
+                    }
+                });
+                intersectedLetters.sort((a, b) => b.centerX - a.centerX);
+                intersectedLetters.forEach((box, crossingIndex) => {
+                    // Z(i)=(-1)^i: first, third, fifth crossings FRONT.
+                    if (crossingIndex % 2 === 0) {
                         zm.fillStyle = '#fff'; zm.fillRect(box.x, 0, box.width, H);
                     }
                 });
