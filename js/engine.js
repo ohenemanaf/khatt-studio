@@ -684,100 +684,38 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             drawArabic(false);
             drawEnglishSubset((_, box) => !box.isSpace && box.ordinal % 2 === 0);
         } else {
-            // Signature 'through-weave' 3-Layer Interlace:
-            // Layer 1 (Back): Full Arabic calligraphy
+            // Use the shaped glyph alpha masks as geometry: only Arabic pixels
+            // that intersect actual English glyphs can cross back to the front.
             drawArabic(false);
-
-            // Layer 2 (Middle): All English letters
             drawEnglishAll();
-
-            // Layer 3 (Front): Selective clipping paths anchored to REAL English glyph bounds (cy)
-            //   and REAL Arabic Kashida baseline bounds (measured from 'ـ' in the active Arabic font)
             if (enStr && arStr) {
-                const spanW = Math.max(enMetrics.totalW, arWidth, W * 0.25) * 1.24;
-                const startX = cx - spanW / 2;
-
-                // Real English top & bottom anchored to cy (not arCy!)
-                const enTop = cy - enMetrics.maxAsc;
-                const enBottom = cy + enMetrics.maxDesc;
-                const outerTop = Math.min(enTop, arCy - arBlockH * 1.25) - arSize * 0.6;
-                const outerBottom = Math.max(enBottom, arCy + arBlockH * 1.25) + arSize * 0.6;
-
-                // Measure actual Kashida bar height/position for the active Arabic font
-                ctx.save();
-                ctx.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
-                ctx.textBaseline = 'middle';
-                const tatweelM = ctx.measureText('ـــ');
-                ctx.restore();
-
-                const hasTatweelBounds =
-                    typeof tatweelM.actualBoundingBoxAscent === 'number' &&
-                    typeof tatweelM.actualBoundingBoxDescent === 'number' &&
-                    (tatweelM.actualBoundingBoxAscent + tatweelM.actualBoundingBoxDescent) > 0;
-
-                // Center the weave ribbon on the real Tatweel/Kashida bar of the Arabic font
-                // (clamped cleanly inside the English vertical span so the weave always stays visible)
-                const rawRibbonTop = hasTatweelBounds
-                    ? arCy - tatweelM.actualBoundingBoxAscent
-                    : arCy - arSize * 0.08;
-                const rawRibbonBottom = hasTatweelBounds
-                    ? arCy + tatweelM.actualBoundingBoxDescent
-                    : arCy + arSize * 0.12;
-                const padY = Math.max(2, enSize * 0.03);
-                const minRibbonH = Math.max(6, enSize * 0.19);
-                const measuredCenter = (rawRibbonTop + rawRibbonBottom) / 2;
-                const halfH = Math.max(minRibbonH / 2, (rawRibbonBottom - rawRibbonTop) / 2 + padY);
-                const ribbonY = Math.max(enTop + padY, Math.min(enBottom - halfH * 2 - padY, measuredCenter - halfH));
-                const ribbonH = Math.max(minRibbonH, Math.min(enMetrics.maxAsc + enMetrics.maxDesc, halfH * 2));
-
-                // Only weave across actual visible letters (skip spaces)
-                const visibleBoxes = letterBoxes.filter((b) => !b.isSpace);
-
-                ctx.save();
-                ctx.beginPath();
-
-                // Upper diacritic & ascender zone (strictly above English cap-height)
-                if (enTop > outerTop) {
-                    ctx.rect(startX, outerTop, spanW, enTop - outerTop);
-                }
-
-                // Lower diacritic & descender zone (strictly below English baseline)
-                if (outerBottom > enBottom) {
-                    ctx.rect(startX, enBottom, spanW, outerBottom - enBottom);
-                }
-
-                // Side wings (Arabic strokes extending cleanly past left/right of English word)
-                if (visibleBoxes.length > 0) {
-                    const firstBox = visibleBoxes[0];
-                    const lastBox = visibleBoxes[visibleBoxes.length - 1];
-                    if (firstBox.x > startX) {
-                        ctx.rect(startX, enTop, firstBox.x - startX, enBottom - enTop);
+                const arabicMask = document.createElement('canvas');
+                const englishMask = document.createElement('canvas');
+                const frontZone = document.createElement('canvas');
+                [arabicMask, englishMask, frontZone].forEach((c) => { c.width = W; c.height = H; });
+                const am = arabicMask.getContext('2d');
+                const em = englishMask.getContext('2d');
+                const zm = frontZone.getContext('2d');
+                am.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
+                am.textAlign = 'center'; am.textBaseline = 'middle'; am.direction = 'rtl'; am.fillStyle = state.arColor;
+                const firstLineY = arLines.length > 1 ? arCy - ((arLines.length - 1) * arLineHeight) / 2 : arCy;
+                arLines.forEach((line, idx) => am.fillText(line, cx, firstLineY + idx * arLineHeight));
+                em.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
+                em.textAlign = 'center'; em.textBaseline = 'middle'; em.fillStyle = '#fff';
+                letterBoxes.forEach((box) => { if (!box.isSpace) em.fillText(box.char, box.centerX, cy); });
+                // Over-under order changes per real letter. Intersections are
+                // derived from glyph alpha, so dots and Arabic marks are retained.
+                letterBoxes.forEach((box) => {
+                    if (!box.isSpace && box.ordinal % 2 === 0) {
+                        zm.fillStyle = '#fff'; zm.fillRect(box.x, 0, box.width, H);
                     }
-                    if (startX + spanW > lastBox.x + lastBox.width) {
-                        ctx.rect(lastBox.x + lastBox.width, enTop, (startX + spanW) - (lastBox.x + lastBox.width), enBottom - enTop);
-                    }
-
-                    // Through-letter central Kashida ribbon: alternates over/under each letter
-                    visibleBoxes.forEach((box, idx) => {
-                        const nextX = idx < visibleBoxes.length - 1 ? visibleBoxes[idx + 1].x : box.x + box.width;
-                        const gapAfter = Math.max(0, nextX - (box.x + box.width));
-                        if (idx === 0) {
-                            // Full bar across 1st letter and gap into 2nd
-                            ctx.rect(box.x, ribbonY, box.width + gapAfter, ribbonH);
-                        } else if (idx % 2 === 1) {
-                            // Over left 56% of letter, dips behind right 44%
-                            ctx.rect(box.x, ribbonY, box.width * 0.56, ribbonH);
-                        } else {
-                            // Behind left 48% of letter, emerges over right 52% + gap
-                            ctx.rect(box.x + box.width * 0.48, ribbonY, box.width * 0.52 + gapAfter, ribbonH);
-                        }
-                    });
-                } else {
-                    ctx.rect(startX, ribbonY, spanW, ribbonH);
-                }
-
-                ctx.clip();
-                drawArabic(false);
+                });
+                am.globalCompositeOperation = 'destination-in';
+                am.drawImage(englishMask, 0, 0);
+                am.globalCompositeOperation = 'destination-in';
+                am.drawImage(frontZone, 0, 0);
+                ctx.save();
+                ctx.drawImage(arabicMask, 0, 0);
                 ctx.restore();
             }
         }
