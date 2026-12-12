@@ -580,22 +580,134 @@ body {
     background: #ffffff;
 }
 
-.stage-footer {
+/* Floating Glass Icon Dock (dock-two port in pure CSS) */
+.stage-dock-wrap {
     width: 100%;
-    max-width: 720px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    flex-shrink: 0;
+    padding: 4px 4px 2px;
+}
+
+@keyframes dockFloat {
+    0%, 100% { transform: translateY(-2px); }
+    50% { transform: translateY(2px); }
+}
+
+.stage-footer.stage-dock {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: auto;
+    max-width: 100%;
+    padding: 6px 8px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: saturate(180%) blur(16px);
+    -webkit-backdrop-filter: saturate(180%) blur(16px);
+    border: 1px solid var(--border-strong);
+    box-shadow:
+        0 12px 28px -10px rgba(15, 23, 42, 0.18),
+        0 2px 6px rgba(15, 23, 42, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    animation: dockFloat 4s ease-in-out infinite;
+    transition: box-shadow 0.25s ease;
+}
+
+.stage-footer.stage-dock:hover {
+    box-shadow:
+        0 16px 36px -10px rgba(15, 23, 42, 0.24),
+        0 4px 10px rgba(15, 23, 42, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.dock-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, color 0.18s ease;
+}
+
+.dock-btn:hover {
+    background: var(--bg-muted);
+    transform: scale(1.12) translateY(-3px);
+}
+
+.dock-btn:active {
+    transform: scale(0.95) translateY(0);
+}
+
+.dock-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.dock-btn-primary {
+    background: linear-gradient(180deg, #1f2937 0%, #0f172a 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.dock-btn-primary:hover {
+    background: linear-gradient(180deg, #0b63e5 0%, #004bb8 100%);
+    color: #ffffff;
+}
+
+.dock-divider {
+    width: 1px;
+    height: 22px;
+    margin: 0 4px;
+    background: var(--border-strong);
     flex-shrink: 0;
 }
 
-@media (min-width: 960px) {
-    .stage-footer .btn {
-        padding: 7px 12px;
-        font-size: 12px;
-        white-space: nowrap;
+.dock-tooltip {
+    position: absolute;
+    bottom: calc(100% + 9px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    padding: 4px 9px;
+    border-radius: 7px;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.35);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+    z-index: 20;
+}
+
+.dock-btn:hover .dock-tooltip,
+.dock-btn:focus-visible .dock-tooltip {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stage-footer.stage-dock {
+        animation: none;
+    }
+
+    .dock-btn,
+    .dock-tooltip {
+        transition: none;
     }
 }
 
@@ -1703,22 +1815,26 @@ input[type='range']:disabled {
         height: 13px;
     }
 
-    .stage-footer {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-        width: 100%;
+    .stage-footer.stage-dock {
+        gap: 2px;
+        padding: 5px 6px;
+        border-radius: 16px;
     }
 
-    .stage-footer .btn {
-        min-height: 40px;
-        padding: 8px 10px;
-        font-size: 12px;
+    .dock-btn {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
     }
 
-    .stage-footer #downloadStageBtn {
-        grid-column: 1 / -1;
-        width: 100%;
+    .dock-btn svg {
+        width: 17px;
+        height: 17px;
+    }
+
+    .dock-divider {
+        margin: 0 2px;
+        height: 20px;
     }
 
     .stage-hint {

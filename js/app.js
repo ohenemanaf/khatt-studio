@@ -1092,6 +1092,8 @@
             document.getElementById('copyImageBtn').addEventListener('click', copyWallpaperImage);
             document.getElementById('shareBtn').addEventListener('click', nativeShare);
             document.getElementById('saveDesignBtn').addEventListener('click', saveToGallery);
+            const saveDockBtn = document.getElementById('saveDockBtn');
+            if (saveDockBtn) saveDockBtn.addEventListener('click', saveToGallery);
 
             // Fullscreen Modal
             const modal = document.getElementById('fullscreenModal');
@@ -1103,6 +1105,8 @@
 
             document.getElementById('openModalTopBtn').addEventListener('click', openModal);
             document.getElementById('openModalStageBtn').addEventListener('click', openModal);
+            const openModalDockBtn = document.getElementById('openModalDockBtn');
+            if (openModalDockBtn) openModalDockBtn.addEventListener('click', openModal);
             document.getElementById('closeModalBtn').addEventListener('click', closeModal);
             modal.addEventListener('click', (e) => {
                 if (e.target === modal || e.target.id === 'modalCanvasWrap') closeModal();
