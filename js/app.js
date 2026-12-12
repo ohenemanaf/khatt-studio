@@ -272,6 +272,8 @@
             af: state.arFont,
             ef: state.enFont,
             sc: state.scale,
+            es: state.enSizeScale,
+            as: state.arSizeScale,
             o: state.offsetY,
             pk: state.pack,
             m: state.packMeta ? state.packMeta.meaning : null,
@@ -296,6 +298,8 @@
         state.arFont = s.af || 'Noto Kufi Arabic';
         state.enFont = s.ef || 'Montserrat';
         state.scale = s.sc || 100;
+        state.enSizeScale = typeof s.es === 'number' ? s.es : 100;
+        state.arSizeScale = typeof s.as === 'number' ? s.as : 100;
         state.offsetY = typeof s.o === 'number' ? s.o : 4;
         state.pack = s.pk || 'custom';
         state.packKey = null;
@@ -307,6 +311,10 @@
         document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
         document.getElementById('scaleSlider').value = state.scale;
         document.getElementById('scaleVal').textContent = `${state.scale}%`;
+        document.getElementById('enSizeSlider').value = state.enSizeScale;
+        document.getElementById('enSizeVal').textContent = `${state.enSizeScale}%`;
+        document.getElementById('arSizeSlider').value = state.arSizeScale;
+        document.getElementById('arSizeVal').textContent = `${state.arSizeScale}%`;
         document.getElementById('offsetSlider').value = state.offsetY;
         document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
         document.getElementById('arFontSelect').value = state.arFont;
@@ -999,6 +1007,18 @@
             document.getElementById('scaleSlider').addEventListener('input', (e) => {
                 state.scale = Number(e.target.value);
                 document.getElementById('scaleVal').textContent = `${state.scale}%`;
+                renderLivePreview();
+            });
+
+            document.getElementById('enSizeSlider').addEventListener('input', (e) => {
+                state.enSizeScale = Number(e.target.value);
+                document.getElementById('enSizeVal').textContent = `${state.enSizeScale}%`;
+                renderLivePreview();
+            });
+
+            document.getElementById('arSizeSlider').addEventListener('input', (e) => {
+                state.arSizeScale = Number(e.target.value);
+                document.getElementById('arSizeVal').textContent = `${state.arSizeScale}%`;
                 renderLivePreview();
             });
 

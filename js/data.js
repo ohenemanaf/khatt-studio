@@ -364,6 +364,8 @@ const state = {
     arFont: 'Noto Kufi Arabic',
     enFont: 'Montserrat',
     scale: 100,
+    enSizeScale: 100,
+    arSizeScale: 100,
     offsetY: 4,
     paletteId: 'blush-noor',
     bgColor: '#F7E8DE',

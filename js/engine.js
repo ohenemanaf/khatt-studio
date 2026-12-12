@@ -566,6 +566,8 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
     if (enStr || arStr) {
         const isLandscape = W > H;
         const scaleMult = state.scale / 100;
+        const enSizeMult = (state.enSizeScale || 100) / 100;
+        const arSizeMult = (state.arSizeScale || 100) / 100;
         const maxSpanW = isLandscape ? W * 0.66 : W * 0.80;
 
         const cx = W / 2;
@@ -573,7 +575,7 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         const arCy = cy + (H * (state.offsetY / 100));
 
         // Measure & fit English typography (including real glyph cap/baseline metrics)
-        let enSize = Math.round((isLandscape ? H * 0.22 : W * 0.21) * scaleMult);
+        let enSize = Math.round((isLandscape ? H * 0.22 : W * 0.21) * scaleMult * enSizeMult);
         const enWeight = SINGLE_WEIGHT_FONTS.has(state.enFont) ? '400' : (state.enFont === 'Playfair Display' ? '900' : '800');
         const letterSpacing = state.enFont === 'Montserrat' ? enSize * 0.035 : enSize * 0.015;
 
@@ -611,7 +613,7 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
 
         // Measure & fit Arabic calligraphy (supports balanced multi-line wrap for long verses)
         const arWeight = SINGLE_WEIGHT_FONTS.has(state.arFont) ? '400' : '700';
-        let arSize = Math.round((enStr ? enSize * 1.24 : (isLandscape ? H * 0.18 : W * 0.15) * scaleMult));
+        let arSize = Math.round((enStr ? enSize * 1.24 : (isLandscape ? H * 0.18 : W * 0.15) * scaleMult) * arSizeMult);
         let arWidth = 0;
         let arLines = arStr ? [arStr] : [];
         const maxArW = maxSpanW * (enStr ? 1.12 : 1.0);
