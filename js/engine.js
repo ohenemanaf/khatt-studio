@@ -803,3 +803,209 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
 
     ctx.restore();
 }
+
+// 7b. Studio Device Mockup Exporter (Modern iPhone Dynamic Island, iPad, MacBook, Square)
+function roundRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+}
+
+function getMockupExportSize(deviceId) {
+    if (deviceId === 'desktop') return { width: 1920, height: 1200 };
+    if (deviceId === 'tablet') return { width: 1440, height: 1800 };
+    if (deviceId === 'square') return { width: 1440, height: 1440 };
+    return { width: 1440, height: 1800 }; // phone portrait mockup (4:5 social-ready)
+}
+
+function renderMockupToCanvas(canvas) {
+    const spec = DEVICES[state.device];
+    const out = getMockupExportSize(state.device);
+    const W = out.width;
+    const H = out.height;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return out;
+
+    // 1. Complementary soft studio backdrop
+    const rgb = hexToRgb(state.bgColor);
+    const bgLum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+    const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.36, W * 0.08, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    if (bgLum > 0.55) {
+        bgGrad.addColorStop(0, shadeHex(state.bgColor, 0.32));
+        bgGrad.addColorStop(0.65, shadeHex(state.bgColor, 0.04));
+        bgGrad.addColorStop(1, shadeHex(state.bgColor, -0.16));
+    } else {
+        bgGrad.addColorStop(0, shadeHex(state.bgColor, 0.18));
+        bgGrad.addColorStop(0.6, '#141923');
+        bgGrad.addColorStop(1, '#090c12');
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Compute screen & bezel geometry
+    const aspect = spec.width / spec.height;
+    const maxScreenH = state.device === 'desktop' ? H * 0.62 : state.device === 'square' ? H * 0.72 : H * 0.78;
+    const maxScreenW = state.device === 'desktop' ? W * 0.76 : W * 0.74;
+
+    let screenW = maxScreenW;
+    let screenH = screenW / aspect;
+    if (screenH > maxScreenH) {
+        screenH = maxScreenH;
+        screenW = screenH * aspect;
+    }
+
+    const bezelPad = state.device === 'phone'
+        ? Math.round(screenW * 0.042)
+        : state.device === 'tablet'
+            ? Math.round(screenW * 0.036)
+            : Math.round(screenW * 0.02);
+    const bezelBottomExtra = state.device === 'desktop' ? Math.round(bezelPad * 0.7) : 0;
+
+    const screenX = (W - screenW) / 2;
+    const screenY = (H - screenH) / 2 - (state.device === 'desktop' ? H * 0.025 : 0);
+    const frameX = screenX - bezelPad;
+    const frameY = screenY - bezelPad;
+    const frameW = screenW + bezelPad * 2;
+    const frameH = screenH + bezelPad * 2 + bezelBottomExtra;
+
+    const screenR = state.device === 'phone'
+        ? Math.round(screenW * 0.135)
+        : state.device === 'tablet'
+            ? Math.round(screenW * 0.042)
+            : Math.round(screenW * 0.012);
+    const frameR = screenR + bezelPad;
+
+    // 3. Soft studio shadow beneath device
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
+    ctx.shadowBlur = Math.round(Math.min(W, H) * 0.065);
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = Math.round(Math.min(W, H) * 0.032);
+    roundRectPath(ctx, frameX, frameY, frameW, frameH, frameR);
+    ctx.fillStyle = '#181b21';
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Side hardware buttons (modern iPhone titanium)
+    if (state.device === 'phone') {
+        const bw = Math.max(6, Math.round(bezelPad * 0.34));
+        const btnGrad = ctx.createLinearGradient(0, frameY, 0, frameY + frameH);
+        btnGrad.addColorStop(0, '#5a5f68');
+        btnGrad.addColorStop(0.5, '#2b2f36');
+        btnGrad.addColorStop(1, '#4c515a');
+        ctx.fillStyle = btnGrad;
+
+        // Action, Volume Up, Volume Down (left)
+        roundRectPath(ctx, frameX - bw + 2, frameY + frameH * 0.16, bw, frameH * 0.042, bw / 2);
+        ctx.fill();
+        roundRectPath(ctx, frameX - bw + 2, frameY + frameH * 0.24, bw, frameH * 0.072, bw / 2);
+        ctx.fill();
+        roundRectPath(ctx, frameX - bw + 2, frameY + frameH * 0.33, bw, frameH * 0.072, bw / 2);
+        ctx.fill();
+
+        // Power button (right)
+        roundRectPath(ctx, frameX + frameW - 2, frameY + frameH * 0.27, bw, frameH * 0.105, bw / 2);
+        ctx.fill();
+    }
+
+    // 5. Outer titanium frame
+    const rimGrad = ctx.createLinearGradient(frameX, frameY, frameX + frameW, frameY + frameH);
+    rimGrad.addColorStop(0, '#4a4f59');
+    rimGrad.addColorStop(0.35, '#191c22');
+    rimGrad.addColorStop(0.7, '#2d3139');
+    rimGrad.addColorStop(1, '#414650');
+    roundRectPath(ctx, frameX, frameY, frameW, frameH, frameR);
+    ctx.fillStyle = rimGrad;
+    ctx.fill();
+
+    // Crisp inner bezel hairline
+    ctx.save();
+    roundRectPath(ctx, frameX + 2, frameY + 2, frameW - 4, frameH - 4, Math.max(4, frameR - 2));
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = Math.max(1.5, bezelPad * 0.08);
+    ctx.stroke();
+    ctx.restore();
+
+    // Inner black bezel edge
+    roundRectPath(ctx, screenX - bezelPad * 0.45, screenY - bezelPad * 0.45, screenW + bezelPad * 0.9, screenH + bezelPad * 0.9, screenR + bezelPad * 0.42);
+    ctx.fillStyle = '#07080b';
+    ctx.fill();
+
+    // 6. Render crisp wallpaper (with lockscreen clock if enabled) onto offscreen canvas
+    const off = document.createElement('canvas');
+    renderWallpaperToCanvas(off, spec.width, spec.height, 1, state.showClock);
+
+    ctx.save();
+    roundRectPath(ctx, screenX, screenY, screenW, screenH, screenR);
+    ctx.clip();
+    ctx.drawImage(off, screenX, screenY, screenW, screenH);
+    ctx.restore();
+
+    // 7. Dynamic Island (phone) & home indicator bar
+    if (state.device === 'phone') {
+        const islandW = screenW * 0.30;
+        const islandH = islandW * 0.28;
+        const islandX = screenX + (screenW - islandW) / 2;
+        const islandY = screenY + screenH * 0.022;
+        roundRectPath(ctx, islandX, islandY, islandW, islandH, islandH / 2);
+        ctx.fillStyle = '#05070b';
+        ctx.fill();
+
+        // Subtle camera lens reflection inside Dynamic Island
+        const lensR = islandH * 0.21;
+        const lensX = islandX + islandW - islandH * 0.55;
+        const lensY = islandY + islandH / 2;
+        const lensGrad = ctx.createRadialGradient(lensX - lensR * 0.3, lensY - lensR * 0.3, lensR * 0.1, lensX, lensY, lensR);
+        lensGrad.addColorStop(0, '#4568a8');
+        lensGrad.addColorStop(0.55, '#131d30');
+        lensGrad.addColorStop(1, '#05070b');
+        ctx.beginPath();
+        ctx.arc(lensX, lensY, lensR, 0, Math.PI * 2);
+        ctx.fillStyle = lensGrad;
+        ctx.fill();
+
+        // Bottom iOS home indicator
+        const barW = screenW * 0.35;
+        const barH = Math.max(6, Math.round(screenW * 0.015));
+        roundRectPath(ctx, screenX + (screenW - barW) / 2, screenY + screenH - barH * 2.4, barW, barH, barH / 2);
+        ctx.fillStyle = bgLum > 0.55 ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255, 255, 255, 0.72)';
+        ctx.fill();
+    } else if (state.device === 'tablet' || state.device === 'desktop') {
+        // Tiny front camera dot on bezel
+        ctx.beginPath();
+        ctx.arc(W / 2, frameY + bezelPad * 0.5, Math.max(4, bezelPad * 0.18), 0, Math.PI * 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+    }
+
+    // 8. MacBook aluminum base lip (desktop mode)
+    if (state.device === 'desktop') {
+        const baseW = frameW * 1.18;
+        const baseX = (W - baseW) / 2;
+        const baseY = frameY + frameH - 3;
+        const baseH = Math.max(22, Math.round(H * 0.024));
+        const baseGrad = ctx.createLinearGradient(0, baseY, 0, baseY + baseH);
+        baseGrad.addColorStop(0, '#d5dae2');
+        baseGrad.addColorStop(0.55, '#9ea5b1');
+        baseGrad.addColorStop(1, '#6f7682');
+        roundRectPath(ctx, baseX, baseY, baseW, baseH, Math.round(baseH * 0.45));
+        ctx.fillStyle = baseGrad;
+        ctx.fill();
+
+        // Center thumb indentation
+        const notchW = baseW * 0.14;
+        const notchH = Math.round(baseH * 0.36);
+        roundRectPath(ctx, (W - notchW) / 2, baseY, notchW, notchH, Math.round(notchH * 0.5));
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+        ctx.fill();
+    }
+
+    return out;
+}

@@ -365,24 +365,90 @@ body {
 
 .device-bezel {
     position: relative;
-    background: #0b0f17;
+    background: linear-gradient(145deg, #2a2d34 0%, #14161a 45%, #23262c 100%);
     padding: 9px;
-    border-radius: 36px;
-    box-shadow: var(--shadow-device);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 42px;
+    box-shadow:
+        0 32px 68px -18px rgba(15, 23, 42, 0.38),
+        0 12px 24px -10px rgba(15, 23, 42, 0.2),
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.22),
+        inset 0 0 0 3px rgba(0, 0, 0, 0.85);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: border-radius 0.25s ease;
+    transition: border-radius 0.25s ease, padding 0.25s ease;
 }
 
+.device-bezel[data-device="phone"] {
+    padding: 10px;
+    border-radius: 44px;
+    background: linear-gradient(155deg, #3c3f46 0%, #16181d 40%, #2d3036 100%);
+}
+
+.device-bezel[data-device="tablet"] {
+    padding: 12px;
+    border-radius: 26px;
+}
+
+.device-bezel[data-device="desktop"] {
+    padding: 10px 10px 14px;
+    border-radius: 16px 16px 6px 6px;
+}
+
+.device-bezel[data-device="square"] {
+    padding: 8px;
+    border-radius: 20px;
+}
+
+/* Realistic side hardware buttons (phone only) */
+.device-btn {
+    display: none;
+    position: absolute;
+    background: linear-gradient(180deg, #4b4f57 0%, #24272c 100%);
+    border-radius: 2px;
+    pointer-events: none;
+}
+
+.device-bezel[data-device="phone"] .device-btn {
+    display: block;
+}
+
+.device-btn-action {
+    left: -2.5px;
+    top: 17%;
+    width: 3px;
+    height: 18px;
+}
+
+.device-btn-vol-up {
+    left: -2.5px;
+    top: 25%;
+    width: 3px;
+    height: 30px;
+}
+
+.device-btn-vol-down {
+    left: -2.5px;
+    top: 34%;
+    width: 3px;
+    height: 30px;
+}
+
+.device-btn-power {
+    right: -2.5px;
+    top: 28%;
+    width: 3px;
+    height: 44px;
+}
+
+/* Modern Dynamic Island */
 .device-notch {
     position: absolute;
-    top: 15px;
+    top: 17px;
     left: 50%;
     transform: translateX(-50%);
-    width: 72px;
-    height: 16px;
+    width: 78px;
+    height: 20px;
     background: #05070b;
     border-radius: 999px;
     z-index: 5;
@@ -391,24 +457,122 @@ body {
     align-items: center;
     justify-content: flex-end;
     padding-right: 7px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.device-notch::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #2f4369 0%, #0d121d 60%, #05070b 100%);
+    margin-right: auto;
+    margin-left: 7px;
+    opacity: 0.7;
 }
 
 .device-notch::after {
     content: '';
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: #1e293b;
+    background: radial-gradient(circle at 35% 35%, #3b5998 0%, #101827 65%, #05070b 100%);
+}
+
+/* Home indicator bar (phone only) */
+.device-home-bar {
+    display: none;
+    position: absolute;
+    bottom: 7px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36%;
+    max-width: 110px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.72);
+    mix-blend-mode: difference;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.device-bezel[data-device="phone"] .device-home-bar {
+    display: block;
+}
+
+/* Slim MacBook aluminum lip (desktop only) */
+.device-laptop-base {
+    display: none;
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    bottom: -10px;
+    height: 11px;
+    border-radius: 3px 3px 10px 10px;
+    background: linear-gradient(180deg, #cfd4dc 0%, #9ca3af 55%, #6b7280 100%);
+    box-shadow: 0 8px 18px -6px rgba(15, 23, 42, 0.35);
+    pointer-events: none;
+}
+
+.device-laptop-base::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 16%;
+    height: 4px;
+    border-radius: 0 0 6px 6px;
+    background: rgba(15, 23, 42, 0.28);
+}
+
+.device-bezel[data-device="desktop"] .device-laptop-base {
+    display: block;
 }
 
 .device-screen {
+    position: relative;
     overflow: hidden;
-    border-radius: 28px;
+    border-radius: 34px;
     background: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
     line-height: 0;
+}
+
+/* Segmented Download Mode Toggle */
+.segmented-control {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-muted);
+    border: 1px solid var(--border);
+}
+
+.seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 7px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.seg-btn:hover {
+    color: var(--text-primary);
+}
+
+.seg-btn.active {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-xs), 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 #previewCanvas {

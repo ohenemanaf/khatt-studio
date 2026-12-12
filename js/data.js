@@ -3,7 +3,7 @@
 
 // 1. Device Presets
 const DEVICES = {
-    phone: { id: 'phone', label: 'Phone', width: 1290, height: 2796, bezelRadius: '36px', screenRadius: '28px', notch: true },
+    phone: { id: 'phone', label: 'Phone', width: 1290, height: 2796, bezelRadius: '44px', screenRadius: '34px', notch: true },
     tablet: { id: 'tablet', label: 'iPad / Tablet', width: 2048, height: 2732, bezelRadius: '26px', screenRadius: '18px', notch: false },
     desktop: { id: 'desktop', label: 'Desktop 4K', width: 3840, height: 2160, bezelRadius: '16px', screenRadius: '10px', notch: false },
     square: { id: 'square', label: 'Square', width: 2048, height: 2048, bezelRadius: '22px', screenRadius: '14px', notch: false },
@@ -377,6 +377,7 @@ const state = {
     subtitleCustom: false,
     showClock: true,
     exportFormat: 'png',
+    exportMode: 'wallpaper',
 };
 
 // Single-weight display families (canvas rendering must not fake-bold them)

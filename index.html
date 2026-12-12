@@ -80,11 +80,17 @@
             </div>
 
             <div class="canvas-viewport" id="canvasViewport">
-                <div class="device-bezel" id="deviceBezel">
+                <div class="device-bezel" id="deviceBezel" data-device="phone">
+                    <span class="device-btn device-btn-action" aria-hidden="true"></span>
+                    <span class="device-btn device-btn-vol-up" aria-hidden="true"></span>
+                    <span class="device-btn device-btn-vol-down" aria-hidden="true"></span>
+                    <span class="device-btn device-btn-power" aria-hidden="true"></span>
                     <div class="device-notch" id="deviceNotch"></div>
                     <div class="device-screen" id="deviceScreen">
                         <canvas id="previewCanvas" width="240" height="520"></canvas>
+                        <div class="device-home-bar" id="deviceHomeBar" aria-hidden="true"></div>
                     </div>
+                    <div class="device-laptop-base" id="deviceLaptopBase" aria-hidden="true"></div>
                 </div>
             </div>
 
@@ -388,6 +394,14 @@
                         <option value="jpg">JPG — smaller file</option>
                         <option value="webp">WebP — best compression</option>
                     </select>
+                </div>
+
+                <div class="field-group">
+                    <span class="field-label">Download Type</span>
+                    <div class="segmented-control" id="exportModeToggle" role="radiogroup" aria-label="Download type">
+                        <button type="button" class="seg-btn active" data-mode="wallpaper">Wallpaper Only</button>
+                        <button type="button" class="seg-btn" data-mode="mockup">iPhone / Device Mockup</button>
+                    </div>
                 </div>
 
                 <div id="tideDownloadMount"></div>

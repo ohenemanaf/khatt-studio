@@ -112,6 +112,13 @@
             .trim()
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, '-') || 'khatt-wallpaper';
+        if (state.exportMode === 'mockup') {
+            const m = getMockupExportSize(state.device);
+            return {
+                filename: `${slug}-${spec.id}-mockup-${m.width}x${m.height}.${fmt}`,
+                meta: `${spec.label} mockup · ${m.width}×${m.height} px · ${fmt.toUpperCase()}`,
+            };
+        }
         return {
             filename: `${slug}-${spec.id}-${spec.width}x${spec.height}.${fmt}`,
             meta: `${spec.label} · ${spec.width}×${spec.height} px · ${fmt.toUpperCase()}`,
@@ -130,8 +137,12 @@
                 const spec = DEVICES[state.device];
                 const fmt = state.exportFormat;
                 const exportCanvas = document.createElement('canvas');
-                // Render at exact native resolution (e.g. 1290x2796 or 3840x2160) with zero clock overlay
-                renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
+                if (state.exportMode === 'mockup') {
+                    renderMockupToCanvas(exportCanvas);
+                } else {
+                    // Render at exact native resolution (e.g. 1290x2796 or 3840x2160) with zero clock overlay
+                    renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
+                }
 
                 const { filename } = currentExportMeta();
                 const mime = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
@@ -171,7 +182,14 @@
         try {
             const spec = DEVICES[state.device];
             const exportCanvas = document.createElement('canvas');
-            renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
+            let label;
+            if (state.exportMode === 'mockup') {
+                const m = renderMockupToCanvas(exportCanvas);
+                label = `${m.width}×${m.height} mockup PNG`;
+            } else {
+                renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
+                label = `${spec.width}×${spec.height} PNG`;
+            }
 
             if (!navigator.clipboard || !window.ClipboardItem || !exportCanvas.toBlob) {
                 showToast('Clipboard image copy not supported here — use Download instead');
@@ -187,7 +205,7 @@
                     await navigator.clipboard.write([
                         new ClipboardItem({ 'image/png': blob }),
                     ]);
-                    showToast(`Copied ${spec.width}×${spec.height} PNG to clipboard!`);
+                    showToast(`Copied ${label} to clipboard!`);
                 } catch (err) {
                     showToast('Clipboard blocked — try HTTPS or Download PNG');
                 }
@@ -488,8 +506,14 @@
     function updateDownloadLabels() {
         const spec = DEVICES[state.device];
         const fmt = state.exportFormat.toUpperCase();
-        document.getElementById('downloadStageLabel').textContent = `Download ${fmt} (${spec.width}×${spec.height})`;
-        document.getElementById('modalDownloadBtn').textContent = `Download ${fmt}`;
+        if (state.exportMode === 'mockup') {
+            const m = getMockupExportSize(state.device);
+            document.getElementById('downloadStageLabel').textContent = `Download Mockup (${m.width}×${m.height})`;
+            document.getElementById('modalDownloadBtn').textContent = `Download Mockup`;
+        } else {
+            document.getElementById('downloadStageLabel').textContent = `Download ${fmt} (${spec.width}×${spec.height})`;
+            document.getElementById('modalDownloadBtn').textContent = `Download ${fmt}`;
+        }
         if (tideButton) {
             const { filename, meta } = currentExportMeta();
             tideButton.updateMeta({ fileName: filename, fileMeta: meta });
@@ -584,6 +608,7 @@
         const bezel = document.getElementById('deviceBezel');
         const screen = document.getElementById('deviceScreen');
         const notch = document.getElementById('deviceNotch');
+        bezel.dataset.device = deviceId;
         bezel.style.borderRadius = spec.bezelRadius;
         screen.style.borderRadius = spec.screenRadius;
         notch.style.display = spec.notch ? 'flex' : 'none';
@@ -1032,10 +1057,20 @@
                 renderLivePreview();
             });
 
-            // Export format
+            // Export format & download type (Wallpaper vs Device Mockup)
             document.getElementById('exportFormatSelect').addEventListener('change', (e) => {
                 state.exportFormat = e.target.value;
                 updateDownloadLabels();
+            });
+
+            document.querySelectorAll('#exportModeToggle .seg-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.exportMode = btn.dataset.mode === 'mockup' ? 'mockup' : 'wallpaper';
+                    document.querySelectorAll('#exportModeToggle .seg-btn').forEach((b) => {
+                        b.classList.toggle('active', b === btn);
+                    });
+                    updateDownloadLabels();
+                });
             });
 
             // Clock Toggle
