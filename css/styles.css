@@ -129,6 +129,8 @@ body {
     align-items: center;
     gap: 6px;
     overflow-x: auto;
+    min-width: 0;
+    flex: 1 1 auto;
     max-width: 100%;
     padding: 2px 0;
     scrollbar-width: none;
@@ -277,7 +279,9 @@ body {
         min-width: 0;
         height: 100%;
         overflow: hidden;
-        padding: 20px 24px;
+        padding: 16px 24px 14px;
+        gap: 12px;
+        justify-content: space-between;
         border-bottom: none;
         border-right: 1px solid var(--border);
     }
@@ -353,7 +357,9 @@ body {
 
 @media (min-width: 960px) {
     .canvas-viewport {
-        min-height: 360px;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
     }
 }
 
@@ -412,12 +418,21 @@ body {
 
 .stage-footer {
     width: 100%;
-    max-width: 620px;
+    max-width: 720px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+@media (min-width: 960px) {
+    .stage-footer .btn {
+        padding: 7px 12px;
+        font-size: 12px;
+        white-space: nowrap;
+    }
 }
 
 .stage-hint {
@@ -801,8 +816,12 @@ input[type='range']:disabled {
 .pack-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 7px;
     padding: 2px;
+}
+
+.pack-grid.is-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .pack-grid.is-paged {
@@ -1257,7 +1276,7 @@ input[type='range']:disabled {
    =========================== */
 
 /* Tablet & smaller desktop: put preset pills on their own clean scrollable row */
-@media (max-width: 1120px) {
+@media (max-width: 959px) {
     .topbar {
         padding: 10px 14px;
         gap: 8px;
@@ -1266,6 +1285,7 @@ input[type='range']:disabled {
     .preset-strip {
         order: 3;
         width: 100%;
+        flex: none;
         padding: 4px 0 2px;
         -webkit-overflow-scrolling: touch;
     }

@@ -23,14 +23,26 @@
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const isDesktop = vw >= 960;
-        const sidebarW = vw >= 1200 ? 440 : 400;
 
-        const maxW = isDesktop
-            ? Math.max(240, Math.min(620, vw - sidebarW - 88))
-            : Math.max(200, Math.min(aspect > 1.1 ? 520 : 380, vw - 44));
-        const maxH = isDesktop
-            ? Math.max(300, vh - 230)
-            : Math.max(220, Math.min(460, vh * (aspect > 1.1 ? 0.36 : 0.5)));
+        let maxW;
+        let maxH;
+
+        if (isDesktop) {
+            const viewportEl = document.getElementById('canvasViewport');
+            const rect = viewportEl ? viewportEl.getBoundingClientRect() : null;
+            if (rect && rect.width > 120 && rect.height > 120) {
+                // Subtract bezel padding (18px) + generous shadow margin
+                maxW = Math.min(680, rect.width - 36);
+                maxH = Math.max(180, rect.height - 34);
+            } else {
+                const sidebarW = vw >= 1200 ? 440 : 400;
+                maxW = Math.max(240, Math.min(620, vw - sidebarW - 88));
+                maxH = Math.max(220, vh - 250);
+            }
+        } else {
+            maxW = Math.max(200, Math.min(aspect > 1.1 ? 520 : 380, vw - 44));
+            maxH = Math.max(220, Math.min(460, vh * (aspect > 1.1 ? 0.36 : 0.5)));
+        }
 
         let dispW = maxW;
         let dispH = dispW / aspect;
@@ -41,7 +53,7 @@
         }
 
         return {
-            width: Math.max(160, Math.round(dispW)),
+            width: Math.max(140, Math.round(dispW)),
             height: Math.max(110, Math.round(dispH)),
         };
     }
@@ -705,6 +717,9 @@
         } else {
             items = PHRASES.map((p) => ({ key: 'phrases:' + p.en, ar: p.ar, en: p.en, item: p, pack: 'phrases', title: p.meaning }));
         }
+
+        // Compact 3-column grid for short names (12 items = 4 neat rows, zero scroll)
+        grid.classList.toggle('is-cols-3', activePackTab === 'quick' || isNames99);
 
         // Smooth subtle fade when switching pages
         grid.classList.remove('is-paged');
