@@ -177,6 +177,66 @@ function rgbToHex(r, g, b) {
         .toUpperCase();
 }
 
+// Copy compact, disconnected Arabic components (dots and detached marks) from
+// the shaped glyph run to a dedicated foreground canvas before weaving.
+function extractArabicMarks(sourceCtx, targetCanvas, fontSize, bounds) {
+    const x = Math.max(0, Math.floor(bounds.x));
+    const y = Math.max(0, Math.floor(bounds.y));
+    const width = Math.min(sourceCtx.canvas.width - x, Math.ceil(bounds.width));
+    const height = Math.min(sourceCtx.canvas.height - y, Math.ceil(bounds.height));
+    if (width <= 0 || height <= 0) return;
+    const image = sourceCtx.getImageData(x, y, width, height);
+    const pixels = image.data;
+    const total = width * height;
+    const visited = new Uint8Array(total);
+    const stack = new Int32Array(total);
+    const marks = new Uint8ClampedArray(pixels.length);
+    const maxW = Math.max(4, fontSize * 0.34);
+    const maxH = Math.max(4, fontSize * 0.38);
+    const maxArea = Math.max(12, fontSize * fontSize * 0.075);
+
+    for (let seed = 0; seed < total; seed++) {
+        if (visited[seed] || pixels[seed * 4 + 3] < 40) continue;
+        let top = 0;
+        stack[top++] = seed;
+        visited[seed] = 1;
+        let count = 0;
+        let left = width, right = 0, upper = height, lower = 0;
+        while (top) {
+            const pos = stack[--top];
+            const px = pos % width;
+            const py = (pos / width) | 0;
+            count++;
+            if (px < left) left = px;
+            if (px > right) right = px;
+            if (py < upper) upper = py;
+            if (py > lower) lower = py;
+            const neighbors = [px > 0 ? pos - 1 : -1, px + 1 < width ? pos + 1 : -1,
+                py > 0 ? pos - width : -1, py + 1 < height ? pos + width : -1];
+            for (const next of neighbors) {
+                if (next >= 0 && !visited[next] && pixels[next * 4 + 3] >= 40) {
+                    visited[next] = 1;
+                    stack[top++] = next;
+                }
+            }
+        }
+        const componentW = right - left + 1;
+        const componentH = lower - upper + 1;
+        if (componentW <= maxW && componentH <= maxH && count <= maxArea) {
+            // Include antialiased edge pixels adjacent to each selected component.
+            for (let py = Math.max(0, upper - 1); py <= Math.min(height - 1, lower + 1); py++) {
+                for (let px = Math.max(0, left - 1); px <= Math.min(width - 1, right + 1); px++) {
+                    const i = (py * width + px) * 4;
+                    if (pixels[i + 3]) marks.set(pixels.subarray(i, i + 4), i);
+                }
+            }
+        }
+    }
+    const output = targetCanvas.getContext('2d').createImageData(width, height);
+    output.data.set(marks);
+    targetCanvas.getContext('2d').putImageData(output, x, y);
+}
+
 function shadeHex(hex, amt) {
     const { r, g, b } = hexToRgb(hex);
     const t = amt < 0 ? 0 : 255;
@@ -718,6 +778,28 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 ctx.drawImage(arabicMask, 0, 0);
                 ctx.restore();
             }
+        }
+
+        // Marks use the complete shaped Arabic run and are restored last in
+        // every weave mode, including knockout, alternating, and Arabic-front.
+        if (arStr && arLines.length) {
+            const markSource = document.createElement('canvas');
+            markSource.width = W; markSource.height = H;
+            const markCtx = markSource.getContext('2d');
+            markCtx.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
+            markCtx.textAlign = 'center'; markCtx.textBaseline = 'middle'; markCtx.direction = 'rtl';
+            markCtx.fillStyle = state.arColor;
+            const markTopY = arLines.length > 1 ? arCy - ((arLines.length - 1) * arLineHeight) / 2 : arCy;
+            arLines.forEach((line, idx) => markCtx.fillText(line, cx, markTopY + idx * arLineHeight));
+            const markLayer = document.createElement('canvas');
+            markLayer.width = W; markLayer.height = H;
+            extractArabicMarks(markCtx, markLayer, arSize, {
+                x: cx - Math.max(arWidth, enMetrics.totalW) / 2 - arSize,
+                y: markTopY - arSize * 1.4,
+                width: Math.max(arWidth, enMetrics.totalW) + arSize * 2,
+                height: arBlockH + arSize * 2.8,
+            });
+            ctx.drawImage(markLayer, 0, 0);
         }
 
         // 3b. Optional Meaning / Verse Reference Subtitle
