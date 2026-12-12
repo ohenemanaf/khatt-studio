@@ -25,7 +25,7 @@ Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds
 │   ├── data.js         # Devices, palettes, dictionary, 99 Names, verses, phrases & state
 │   ├── engine.js       # Kashida engine, validator, patterns, frames, clock & weave compositor
 │   └── app.js          # Preview sizing, export/clipboard, share links, gallery & events
-└── khatt-studio.html   # Earlier single-file version
+└── README.md
 ```
 
 ## Local Usage
