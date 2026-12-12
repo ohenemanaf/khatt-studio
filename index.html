@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Khatt Studio — Arabic Calligraphy Name Wallpaper Maker</title>
+    <meta name="description"
+        content="Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds. 99 Names of Allah, Quranic verses & phrases, live lockscreen preview, 4K export — free, no signup." />
+    <meta name="keywords"
+        content="arabic calligraphy, islamic wallpaper, name wallpaper maker, 99 names of allah wallpaper, quran wallpaper, khatt studio, 4k phone wallpaper" />
+    <meta property="og:title" content="Khatt Studio — Arabic Calligraphy Name Wallpaper Maker" />
+    <meta property="og:description"
+        content="Type a name → get a stunning bilingual Arabic–English calligraphy wallpaper. 99 Names of Allah, Quranic verses & phrases. Free 4K export." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Khatt Studio — Arabic Calligraphy Name Wallpaper Maker" />
+    <meta name="twitter:description"
+        content="Type a name → get a stunning bilingual Arabic–English calligraphy wallpaper. Free 4K export." />
+    <meta name="theme-color" content="#f6f7f9" />
+    <link rel="icon"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='30' fill='white' text-anchor='middle'%3E%D8%AE%3C/text%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Aref+Ruqaa:wght@400;700&family=Bebas+Neue&family=Cairo:wght@700;800&family=El+Messiri:wght@600;700&family=Gulzar&family=Katibeh&family=Lalezar&family=Markazi+Text:wght@600;700&family=Mirza&family=Montserrat:wght@700;800;900&family=Noto+Kufi+Arabic:wght@700;800&family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@700;800&family=Rakkas&family=Reem+Kufi:wght@500;700&family=Scheherazade+New:wght@700&family=Vibes&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="css/styles.css" />
+</head>
+
+<body>
+    <!-- Top Bar -->
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-icon">خ</div>
+            <span class="brand-title">Khatt Studio</span>
+            <span class="brand-tag"><span class="dot-live"></span> Free · No signup · 4K</span>
+        </div>
+
+        <div class="preset-strip" id="presetStrip" aria-label="Quick name presets"></div>
+
+        <div class="topbar-actions">
+            <button type="button" class="btn" id="openModalTopBtn" title="Fullscreen preview (F)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                </svg>
+                <span>Fullscreen</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="downloadTopBtn" title="Download wallpaper (D)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                <span>Download Wallpaper</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+        <!-- Live Preview Stage (Guaranteed Visible First on Mobile & Sticky on Desktop) -->
+        <main class="preview-stage" id="previewStage">
+            <div class="stage-bar">
+                <div class="stage-info">
+                    <span class="dot-live"></span>
+                    <span id="stageDeviceLabel">Phone • 1290×2796 px</span>
+                </div>
+
+                <div class="stage-controls">
+                    <label class="checkbox-pill">
+                        <input type="checkbox" id="clockPreviewToggle" checked />
+                        <span>Lockscreen Clock</span>
+                    </label>
+                    <button type="button" class="btn" id="openModalStageBtn"
+                        style="padding: 5px 10px; font-size: 11.5px;" title="Fullscreen (F)">
+                        Fullscreen Preview
+                    </button>
+                </div>
+            </div>
+
+            <div class="canvas-viewport" id="canvasViewport">
+                <div class="device-bezel" id="deviceBezel">
+                    <div class="device-notch" id="deviceNotch"></div>
+                    <div class="device-screen" id="deviceScreen">
+                        <canvas id="previewCanvas" width="240" height="520"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stage-footer">
+                <button type="button" class="btn" id="shuffleBtn" title="Random design (S)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+                    </svg>
+                    <span>Inspire Me</span>
+                </button>
+                <button type="button" class="btn" id="copyLinkBtn" title="Copy shareable link (C)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                    </svg>
+                    <span>Copy Link</span>
+                </button>
+                <button type="button" class="btn" id="shareBtn" title="Share via your device">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
+                    </svg>
+                    <span>Share</span>
+                </button>
+                <button type="button" class="btn" id="copyImageBtn" title="Copy wallpaper image to clipboard">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                    </svg>
+                    <span>Copy Image</span>
+                </button>
+                <button type="button" class="btn btn-primary" id="downloadStageBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.3">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span id="downloadStageLabel">Download PNG (1290×2796)</span>
+                </button>
+            </div>
+
+            <div class="stage-hint">Shortcuts — <b>S</b> shuffle · <b>D</b> download · <b>F</b> fullscreen · <b>C</b>
+                copy link · <b>Esc</b> close</div>
+        </main>
+
+        <!-- Controls Panel -->
+        <aside class="controls-panel">
+            <!-- 1. Name & Arabic Validator -->
+            <section class="section-card">
+                <div class="section-header">
+                    <span class="section-title">1. Bilingual Name & Script</span>
+                    <span class="status-pill status-verified" id="statusPill">Verified Arabic Name • Light</span>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label" for="enInput">English Name or Word</label>
+                    <input type="text" id="enInput" class="text-input" value="NOOR" maxlength="40"
+                        placeholder="e.g. Noor, Taqwa, Iman, Hidayah, Aisha..." />
+                </div>
+
+                <div class="field-group">
+                    <div class="field-label-row">
+                        <label class="field-label" for="arInput">Arabic Script (Editable)</label>
+                        <button type="button" class="link-btn" id="autoTranslateBtn">Auto-translate</button>
+                    </div>
+                    <input type="text" id="arInput" class="text-input arabic-input" value="نور" maxlength="80"
+                        placeholder="اكتب الاسم بالعربية..." />
+                </div>
+
+                <div class="meaning-box">
+                    <span class="meaning-text" id="meaningText">Light, Divine Radiance</span>
+                    <span class="kashida-preview" id="kashidaPreview">نـــــور</span>
+                </div>
+
+                <div class="subtitle-controls">
+                    <label class="toggle-row" for="showSubtitleToggle">
+                        <span>Show meaning / subtitle on wallpaper</span>
+                        <input type="checkbox" id="showSubtitleToggle" />
+                    </label>
+                    <input type="text" id="subtitleInput" class="text-input" maxlength="90"
+                        placeholder="Auto-filled from name or verse (editable)" style="display: none; font-size: 12.5px;" />
+                </div>
+            </section>
+
+            <!-- 2. Content Library -->
+            <section class="section-card">
+                <div class="section-header">
+                    <span class="section-title">2. Content Library</span>
+                    <span class="status-pill status-phonetic" id="packLabel">Quick Names</span>
+                </div>
+
+                <div class="pack-tabs" id="packTabs">
+                    <button type="button" class="pack-tab active" data-pack="quick">Names</button>
+                    <button type="button" class="pack-tab" data-pack="names99">99 Names</button>
+                    <button type="button" class="pack-tab" data-pack="verses">Verses</button>
+                    <button type="button" class="pack-tab" data-pack="phrases">Phrases</button>
+                </div>
+
+                <div class="pack-search-row">
+                    <input type="search" id="packSearchInput" class="pack-search-input"
+                        placeholder="Search names, Arabic, or meaning..." />
+                </div>
+
+                <div class="pack-grid" id="packGrid"></div>
+            </section>
+
+            <!-- 3. Weave Style & Kashida -->
+            <section class="section-card">
+                <div class="section-header">
+                    <span class="section-title">3. Weave & Calligraphic Stretch</span>
+                </div>
+
+                <div class="grid-2" id="weaveGrid">
+                    <button type="button" class="choice-card active" data-weave="through-weave">
+                        <span class="choice-title">Through-Letter Weave</span>
+                        <span class="choice-sub">Kashida bar & dots interlace</span>
+                    </button>
+                    <button type="button" class="choice-card" data-weave="alternating">
+                        <span class="choice-title">Alternating Letters</span>
+                        <span class="choice-sub">Odd front, even behind</span>
+                    </button>
+                    <button type="button" class="choice-card" data-weave="knockout">
+                        <span class="choice-title">Crisp Knockout</span>
+                        <span class="choice-sub">Clean halo stroke cutout</span>
+                    </button>
+                    <button type="button" class="choice-card" data-weave="arabic-front">
+                        <span class="choice-title">Arabic Front</span>
+                        <span class="choice-sub">Calligraphy layered over</span>
+                    </button>
+                </div>
+
+                <div class="slider-block">
+                    <div class="slider-header">
+                        <span class="slider-label">Kashida Stretch (تطويل)</span>
+                        <span class="slider-val" id="kashidaVal">65%</span>
+                    </div>
+                    <input type="range" id="kashidaSlider" min="0" max="100" step="5" value="65" />
+                    <span class="lock-note" id="kashidaLockNote" style="display: none;">🔒 Kashida locked — sacred text
+                        is never stretched</span>
+                </div>
+
+                <div class="grid-2">
+                    <div class="field-group">
+                        <label class="field-label" for="arFontSelect">Arabic Calligraphy</label>
+                        <select id="arFontSelect" class="select-input" style="font-size: 12.5px;">
+                            <option value="Noto Kufi Arabic">Noto Kufi (Wide Bar)</option>
+                            <option value="Aref Ruqaa">Aref Ruqaa (Calligraphic)</option>
+                            <option value="Amiri">Amiri (Classic Naskh)</option>
+                            <option value="Reem Kufi">Reem Kufi (Geometric)</option>
+                            <option value="El Messiri">El Messiri (Elegant)</option>
+                            <option value="Scheherazade New">Scheherazade (Book)</option>
+                            <option value="Markazi Text">Markazi Text (Compact)</option>
+                            <option value="Cairo">Cairo (Modern Bold)</option>
+                            <option value="Rakkas">Rakkas (Ruqaa Ink)</option>
+                            <option value="Vibes">Vibes (Ruqaa Script)</option>
+                            <option value="Lalezar">Lalezar (Bold Display)</option>
+                            <option value="Gulzar">Gulzar (Nastaliq Ink)</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="enFontSelect">English Font</label>
+                        <select id="enFontSelect" class="select-input" style="font-size: 12.5px;">
+                            <option value="Montserrat">Montserrat Bold</option>
+                            <option value="Bebas Neue">Bebas Neue Tall</option>
+                            <option value="Plus Jakarta Sans">Jakarta Sans</option>
+                            <option value="Playfair Display">Playfair Serif</option>
+                            <option value="Poppins">Poppins Bold</option>
+                            <option value="Katibeh">Katibeh (Arabic Ink)</option>
+                            <option value="Rakkas">Rakkas (Ruqaa Ink)</option>
+                            <option value="Vibes">Vibes (Ruqaa Script)</option>
+                            <option value="Lalezar">Lalezar (Bold Display)</option>
+                            <option value="Mirza">Mirza (Nastaliq Flavor)</option>
+                            <option value="Gulzar">Gulzar (Nastaliq Ink)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="slider-block">
+                    <div class="slider-header">
+                        <span class="slider-label">Typography Scale</span>
+                        <span class="slider-val" id="scaleVal">100%</span>
+                    </div>
+                    <input type="range" id="scaleSlider" min="65" max="135" step="5" value="100" />
+                </div>
+
+                <div class="slider-block">
+                    <div class="slider-header">
+                        <span class="slider-label">Arabic Vertical Offset</span>
+                        <span class="slider-val" id="offsetVal">+4%</span>
+                    </div>
+                    <input type="range" id="offsetSlider" min="-25" max="25" step="1" value="4" />
+                </div>
+            </section>
+
+            <!-- 4. Color Palette & Backdrop -->
+            <section class="section-card">
+                <div class="section-header">
+                    <span class="section-title">4. Palette & Backdrop</span>
+                    <span style="font-size: 11.5px; font-weight: 700; color: var(--text-secondary);"
+                        id="paletteTitle">Blush Noor</span>
+                </div>
+
+                <div class="palette-grid" id="paletteGrid"></div>
+
+                <div class="color-pickers-row">
+                    <label class="color-chip">
+                        <input type="color" id="bgColorPicker" value="#F7E8DE" />
+                        <div class="color-chip-meta">
+                            <span class="color-chip-title">Backdrop</span>
+                            <span class="color-chip-hex" id="bgHexText">#F7E8DE</span>
+                        </div>
+                    </label>
+                    <label class="color-chip">
+                        <input type="color" id="enColorPicker" value="#F5C76B" />
+                        <div class="color-chip-meta">
+                            <span class="color-chip-title">English</span>
+                            <span class="color-chip-hex" id="enHexText">#F5C76B</span>
+                        </div>
+                    </label>
+                    <label class="color-chip">
+                        <input type="color" id="arColorPicker" value="#9E1919" />
+                        <div class="color-chip-meta">
+                            <span class="color-chip-title">Arabic</span>
+                            <span class="color-chip-hex" id="arHexText">#9E1919</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="grid-2">
+                    <div class="field-group">
+                        <label class="field-label" for="bgStyleSelect">Backdrop Style</label>
+                        <select id="bgStyleSelect" class="select-input" style="font-size: 12.5px;">
+                            <option value="solid">Solid Color</option>
+                            <option value="radial">Soft Radial Glow</option>
+                            <option value="linear">Diagonal Flow</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="patternSelect">Watermark Pattern</label>
+                        <select id="patternSelect" class="select-input" style="font-size: 12.5px;">
+                            <option value="none">None</option>
+                            <option value="geometric">Islamic Geometric</option>
+                            <option value="stars">Starfield Sparkle</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label" for="frameSelect">Ornamental Frame</label>
+                    <select id="frameSelect" class="select-input" style="font-size: 12.5px;">
+                        <option value="none">None</option>
+                        <option value="hairline">Minimal Hairline Border</option>
+                        <option value="double-arch">Mihrab Arch Frame</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- 5. Device Resolution & Export -->
+            <section class="section-card">
+                <div class="section-header">
+                    <span class="section-title">5. Device Wallpaper Size</span>
+                    <span style="font-size: 11.5px; font-weight: 700; color: var(--text-secondary);"
+                        id="resBadge">1290×2796</span>
+                </div>
+
+                <div class="grid-2" id="deviceGrid">
+                    <button type="button" class="choice-card active" data-device="phone">
+                        <span class="choice-title">Phone</span>
+                        <span class="choice-sub">1290 × 2796 px</span>
+                    </button>
+                    <button type="button" class="choice-card" data-device="tablet">
+                        <span class="choice-title">iPad / Tablet</span>
+                        <span class="choice-sub">2048 × 2732 px</span>
+                    </button>
+                    <button type="button" class="choice-card" data-device="desktop">
+                        <span class="choice-title">Desktop 4K</span>
+                        <span class="choice-sub">3840 × 2160 px</span>
+                    </button>
+                    <button type="button" class="choice-card" data-device="square">
+                        <span class="choice-title">Square</span>
+                        <span class="choice-sub">2048 × 2048 px</span>
+                    </button>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label" for="exportFormatSelect">Export Format</label>
+                    <select id="exportFormatSelect" class="select-input" style="font-size: 12.5px;">
+                        <option value="png">PNG — lossless (recommended)</option>
+                        <option value="jpg">JPG — smaller file</option>
+                        <option value="webp">WebP — best compression</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- 6. My Designs -->
+            <section class="section-card">
+                <div class="section-header">
+                    <span class="section-title">6. My Designs</span>
+                    <button type="button" class="btn" id="saveDesignBtn" style="padding: 5px 10px; font-size: 11.5px;"
+                        title="Save current design to your gallery">Save Design</button>
+                </div>
+                <div class="gallery-grid" id="galleryGrid"></div>
+            </section>
+        </aside>
+    </div>
+
+    <!-- Fullscreen Preview Modal -->
+    <div class="modal-backdrop" id="fullscreenModal" role="dialog" aria-modal="true">
+        <div class="modal-top">
+            <div class="modal-title">
+                <span class="dot-live"></span>
+                <span id="modalDeviceTitle">Fullscreen HD Preview • 1290×2796 px</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn btn-primary" id="modalDownloadBtn">Download PNG</button>
+                <button type="button" class="btn" id="closeModalBtn">Close</button>
+            </div>
+        </div>
+        <div class="modal-canvas-wrap" id="modalCanvasWrap">
+            <canvas id="fullscreenCanvas" width="320" height="694"></canvas>
+        </div>
+        <div class="modal-hint">Rendered at 3× supersampled Retina precision · Exported PNG includes zero clock overlay
+            · Live clock & Hijri date · Press Esc to close</div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">Wallpaper downloaded!</div>
+
+    <script src="js/data.js"></script>
+    <script src="js/engine.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>

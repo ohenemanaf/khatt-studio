@@ -1,0 +1,1014 @@
+// Khatt Studio — UI Controller, Export, Share Links & Local Gallery
+// Depends on globals defined in js/data.js and js/engine.js.
+
+(() => {
+    'use strict';
+
+    // 8. Responsive Sizing & Live Preview Controller
+    const previewCanvas = document.getElementById('previewCanvas');
+    const fullscreenCanvas = document.getElementById('fullscreenCanvas');
+
+    function syncTopbarHeight() {
+        const bar = document.querySelector('.topbar');
+        if (!bar) return;
+        const h = Math.ceil(bar.getBoundingClientRect().height);
+        if (h > 0) {
+            document.documentElement.style.setProperty('--topbar-h', `${h}px`);
+        }
+    }
+
+    function computePreviewDisplaySize() {
+        const spec = DEVICES[state.device];
+        const aspect = spec.width / spec.height;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const isDesktop = vw >= 960;
+        const sidebarW = vw >= 1200 ? 430 : 390;
+
+        const maxW = isDesktop
+            ? Math.max(240, Math.min(620, vw - sidebarW - 88))
+            : Math.max(200, Math.min(aspect > 1.1 ? 520 : 380, vw - 44));
+        const maxH = isDesktop
+            ? Math.max(300, vh - 230)
+            : Math.max(220, Math.min(460, vh * (aspect > 1.1 ? 0.36 : 0.5)));
+
+        let dispW = maxW;
+        let dispH = dispW / aspect;
+
+        if (dispH > maxH) {
+            dispH = maxH;
+            dispW = dispH * aspect;
+        }
+
+        return {
+            width: Math.max(160, Math.round(dispW)),
+            height: Math.max(110, Math.round(dispH)),
+        };
+    }
+
+    function renderLivePreview() {
+        try {
+            const { width, height } = computePreviewDisplaySize();
+            const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 2));
+
+            previewCanvas.style.width = `${width}px`;
+            previewCanvas.style.height = `${height}px`;
+            renderWallpaperToCanvas(previewCanvas, width, height, dpr, state.showClock);
+
+            const modal = document.getElementById('fullscreenModal');
+            if (modal && modal.classList.contains('open')) {
+                renderFullscreenPreview();
+            }
+        } catch (err) {
+            console.error('Preview render error:', err);
+        }
+    }
+
+    function renderFullscreenPreview() {
+        try {
+            const spec = DEVICES[state.device];
+            const aspect = spec.width / spec.height;
+            const maxW = Math.min(920, window.innerWidth - 48);
+            const maxH = Math.max(280, window.innerHeight - 140);
+
+            let dispW = maxW;
+            let dispH = dispW / aspect;
+            if (dispH > maxH) {
+                dispH = maxH;
+                dispW = dispH * aspect;
+            }
+
+            dispW = Math.max(200, Math.round(dispW));
+            dispH = Math.max(200, Math.round(dispH));
+            const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 2));
+
+            fullscreenCanvas.style.width = `${dispW}px`;
+            fullscreenCanvas.style.height = `${dispH}px`;
+            renderWallpaperToCanvas(fullscreenCanvas, dispW, dispH, dpr, state.showClock);
+        } catch (err) {
+            console.error('Fullscreen render error:', err);
+        }
+    }
+
+    // 9. Native-Resolution Download Exporter (PNG / JPG / WebP)
+    function exportWallpaper() {
+        try {
+            const spec = DEVICES[state.device];
+            const fmt = state.exportFormat;
+            const exportCanvas = document.createElement('canvas');
+            // Render at exact native resolution (e.g. 1290x2796 or 3840x2160) with zero clock overlay
+            renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
+
+            const slug = (state.enText || 'khatt-wallpaper')
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-') || 'khatt-wallpaper';
+            const filename = `${slug}-${spec.id}-${spec.width}x${spec.height}.${fmt}`;
+            const mime = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
+            const quality = fmt === 'jpg' ? 0.92 : undefined;
+
+            if (exportCanvas.toBlob) {
+                exportCanvas.toBlob((blob) => {
+                    if (!blob) {
+                        triggerDataUrlDownload(exportCanvas, filename, fmt);
+                        return;
+                    }
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = filename;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setTimeout(() => URL.revokeObjectURL(url), 1500);
+                    showToast(`Downloaded ${filename}`);
+                }, mime, quality);
+            } else {
+                triggerDataUrlDownload(exportCanvas, filename, fmt);
+            }
+        } catch (err) {
+            console.error('Export error:', err);
+            showToast('Export failed — please try again');
+        }
+    }
+
+    function copyWallpaperImage() {
+        try {
+            const spec = DEVICES[state.device];
+            const exportCanvas = document.createElement('canvas');
+            renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
+
+            if (!navigator.clipboard || !window.ClipboardItem || !exportCanvas.toBlob) {
+                showToast('Clipboard image copy not supported here — use Download instead');
+                return;
+            }
+
+            exportCanvas.toBlob(async (blob) => {
+                if (!blob) {
+                    showToast('Could not copy image — use Download instead');
+                    return;
+                }
+                try {
+                    await navigator.clipboard.write([
+                        new ClipboardItem({ 'image/png': blob }),
+                    ]);
+                    showToast(`Copied ${spec.width}×${spec.height} PNG to clipboard!`);
+                } catch (err) {
+                    showToast('Clipboard blocked — try HTTPS or Download PNG');
+                }
+            }, 'image/png');
+        } catch (err) {
+            console.error('Copy image error:', err);
+            showToast('Could not copy image');
+        }
+    }
+
+    function triggerDataUrlDownload(canvas, filename, fmt) {
+        const type = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
+        const dataUrl = canvas.toDataURL(type, fmt === 'jpg' ? 0.92 : undefined);
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast(`Downloaded ${filename}`);
+    }
+
+    function showToast(text) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(window.__khattToastTimer);
+        window.__khattToastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    // 10. Shareable Design Links (URL hash encoding)
+    function base64Encode(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        bytes.forEach((b) => { bin += String.fromCharCode(b); });
+        return btoa(bin);
+    }
+
+    function base64Decode(b64) {
+        const bin = atob(b64);
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+    }
+
+    function currentSnapshot() {
+        return {
+            v: 2,
+            en: state.enText,
+            ar: state.arBaseText,
+            d: state.device,
+            p: state.paletteId,
+            bg: state.bgColor,
+            ec: state.enColor,
+            ac: state.arColor,
+            bs: state.bgStyle,
+            pat: state.pattern,
+            fr: state.frame,
+            sub: state.showSubtitle,
+            st: state.subtitleText,
+            scu: state.subtitleCustom,
+            w: state.weave,
+            k: state.kashida,
+            af: state.arFont,
+            ef: state.enFont,
+            sc: state.scale,
+            o: state.offsetY,
+            pk: state.pack,
+            m: state.packMeta ? state.packMeta.meaning : null,
+            label: state.packMeta ? state.packMeta.label : null,
+        };
+    }
+
+    function shareHash() {
+        return '#k=' + base64Encode(JSON.stringify(currentSnapshot()));
+    }
+
+    function shareUrl() {
+        const origin = location.origin && location.origin !== 'null' ? location.origin : '';
+        return origin + location.pathname + location.search + shareHash();
+    }
+
+    function applySnapshot(s) {
+        state.enText = s.en !== undefined ? s.en : state.enText;
+        state.arBaseText = s.ar || '';
+        state.weave = s.w || 'through-weave';
+        state.kashida = typeof s.k === 'number' ? s.k : 65;
+        state.arFont = s.af || 'Noto Kufi Arabic';
+        state.enFont = s.ef || 'Montserrat';
+        state.scale = s.sc || 100;
+        state.offsetY = typeof s.o === 'number' ? s.o : 4;
+        state.pack = s.pk || 'custom';
+        state.packKey = null;
+        state.packMeta = (s.m || s.label) ? { label: s.label || 'Shared Design', meaning: s.m || '', status: 'verified' } : null;
+
+        document.getElementById('enInput').value = state.enText;
+        document.getElementById('arInput').value = state.arBaseText;
+        document.getElementById('kashidaSlider').value = state.kashida;
+        document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
+        document.getElementById('scaleSlider').value = state.scale;
+        document.getElementById('scaleVal').textContent = `${state.scale}%`;
+        document.getElementById('offsetSlider').value = state.offsetY;
+        document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
+        document.getElementById('arFontSelect').value = state.arFont;
+        document.getElementById('enFontSelect').value = state.enFont;
+
+        document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.weave === state.weave);
+        });
+        document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
+
+        const locked = state.pack === 'names99' || state.pack === 'verses';
+        setKashidaLock(locked);
+
+        if (PALETTES.some((p) => p.id === s.p)) {
+            applyPalette(s.p);
+        } else {
+            state.paletteId = 'custom';
+            state.bgColor = s.bg || state.bgColor;
+            state.enColor = s.ec || state.enColor;
+            state.arColor = s.ac || state.arColor;
+            document.getElementById('paletteTitle').textContent = 'Custom Palette';
+            document.getElementById('bgColorPicker').value = state.bgColor;
+            document.getElementById('enColorPicker').value = state.enColor;
+            document.getElementById('arColorPicker').value = state.arColor;
+            document.getElementById('bgHexText').textContent = state.bgColor;
+            document.getElementById('enHexText').textContent = state.enColor;
+            document.getElementById('arHexText').textContent = state.arColor;
+            document.querySelectorAll('.palette-swatch-btn').forEach((btn) => btn.classList.remove('active'));
+        }
+
+        if (s.pat) state.pattern = s.pat;
+        document.getElementById('patternSelect').value = state.pattern;
+        if (s.bs) state.bgStyle = s.bs;
+        document.getElementById('bgStyleSelect').value = state.bgStyle;
+        state.frame = s.fr || 'none';
+        document.getElementById('frameSelect').value = state.frame;
+        state.showSubtitle = Boolean(s.sub);
+        state.subtitleCustom = Boolean(s.scu);
+        state.subtitleText = s.st || '';
+        document.getElementById('showSubtitleToggle').checked = state.showSubtitle;
+        const subInput = document.getElementById('subtitleInput');
+        subInput.style.display = state.showSubtitle ? 'block' : 'none';
+        subInput.value = state.subtitleCustom ? state.subtitleText : getAutoSubtitle();
+
+        if (s.d) applyDevice(s.d);
+
+        syncPackGridActive();
+        updateValidationUI();
+        renderLivePreview();
+    }
+
+    function restoreFromHash() {
+        try {
+            const m = location.hash.match(/^#k=(.+)$/);
+            if (!m) return false;
+            const s = JSON.parse(base64Decode(m[1]));
+            if (s && s.v === 2) {
+                applySnapshot(s);
+                showToast('Design loaded from link ✨');
+                return true;
+            }
+            return false;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    async function copyShareLink() {
+        const url = shareUrl();
+        try {
+            await navigator.clipboard.writeText(url);
+            showToast('Link copied — paste it anywhere');
+        } catch (e) {
+            legacyCopyText(url);
+        }
+    }
+
+    function legacyCopyText(text) {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Link copied — paste it anywhere');
+        } catch (err) {
+            showToast('Copy needs a hosted page (HTTPS) — download & share the PNG instead');
+        }
+    }
+
+    async function nativeShare() {
+        const url = shareUrl();
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: 'Khatt Studio wallpaper',
+                    text: 'A bilingual Arabic–English calligraphy wallpaper I made in Khatt Studio ✨',
+                    url: url,
+                });
+            } catch (e) {
+                copyShareLink();
+            }
+        } else {
+            copyShareLink();
+        }
+    }
+
+    // 11. My Designs — local gallery with restore
+    const GALLERY_KEY = 'khatt-studio-designs-v2';
+
+    function loadGallery() {
+        try {
+            const raw = localStorage.getItem(GALLERY_KEY);
+            return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function persistGallery(list) {
+        try {
+            localStorage.setItem(GALLERY_KEY, JSON.stringify(list.slice(0, 12)));
+        } catch (e) {
+            showToast('Storage full — delete an old design first');
+        }
+    }
+
+    function refreshGallery() {
+        const grid = document.getElementById('galleryGrid');
+        if (!grid) return;
+        const list = loadGallery();
+        grid.innerHTML = '';
+        if (!list.length) {
+            grid.innerHTML = '<span class="gallery-empty">Nothing saved yet — press “Save Design” to build your collection. Stored locally on this device.</span>';
+            return;
+        }
+        list.forEach((item, idx) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'gallery-item';
+            const img = document.createElement('img');
+            img.src = item.thumb;
+            img.alt = item.name;
+            img.title = item.name + ' — click to load';
+            img.addEventListener('click', () => {
+                try {
+                    applySnapshot(item.state);
+                    showToast('Design loaded');
+                } catch (e) {
+                    showToast('Could not load design');
+                }
+            });
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'gallery-del';
+            del.textContent = '×';
+            del.title = 'Delete';
+            del.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const l2 = loadGallery();
+                l2.splice(idx, 1);
+                persistGallery(l2);
+                refreshGallery();
+            });
+            wrap.appendChild(img);
+            wrap.appendChild(del);
+            grid.appendChild(wrap);
+        });
+    }
+
+    function saveToGallery() {
+        try {
+            const spec = DEVICES[state.device];
+            const thumb = document.createElement('canvas');
+            const tw = Math.max(90, Math.round(spec.width / 14));
+            const th = Math.max(60, Math.round(tw * (spec.height / spec.width)));
+            renderWallpaperToCanvas(thumb, tw, th, 1, false);
+            const item = {
+                name: (state.enText || state.arBaseText || 'design').slice(0, 24),
+                thumb: thumb.toDataURL('image/png'),
+                state: currentSnapshot(),
+                ts: Date.now(),
+            };
+            const list = loadGallery();
+            list.unshift(item);
+            persistGallery(list);
+            refreshGallery();
+            showToast('Saved to My Designs');
+        } catch (e) {
+            showToast('Could not save design');
+        }
+    }
+
+    // 12. UI Synchronization Helpers
+    function updateDownloadLabels() {
+        const spec = DEVICES[state.device];
+        const fmt = state.exportFormat.toUpperCase();
+        document.getElementById('downloadStageLabel').textContent = `Download ${fmt} (${spec.width}×${spec.height})`;
+        document.getElementById('modalDownloadBtn').textContent = `Download ${fmt}`;
+    }
+
+    function setKashidaLock(locked) {
+        const slider = document.getElementById('kashidaSlider');
+        const note = document.getElementById('kashidaLockNote');
+        slider.disabled = locked;
+        if (note) note.style.display = locked ? 'block' : 'none';
+    }
+
+    function updateValidationUI() {
+        const pill = document.getElementById('statusPill');
+        const meaningEl = document.getElementById('meaningText');
+        const kashidaEl = document.getElementById('kashidaPreview');
+        const curated = state.autoSync && state.packMeta && ['names99', 'verses', 'phrases', 'shared'].includes(state.pack);
+
+        if (curated) {
+            pill.textContent = state.packMeta.label;
+            pill.className = 'status-pill ' + (state.pack === 'verses' ? 'status-phonetic' : 'status-verified');
+            meaningEl.textContent = state.packMeta.meaning;
+        } else {
+            const analysis = analyzeInput(state.enText);
+            if (state.autoSync) {
+                state.arBaseText = analysis.arabic;
+                document.getElementById('arInput').value = analysis.arabic;
+            }
+            pill.textContent = state.autoSync ? analysis.pill : 'Custom Arabic Script';
+            pill.className = 'status-pill ' + (
+                !state.autoSync
+                    ? 'status-phonetic'
+                    : analysis.status === 'verified'
+                        ? 'status-verified'
+                        : analysis.status === 'warning'
+                            ? 'status-warning'
+                            : 'status-phonetic'
+            );
+            meaningEl.textContent = analysis.meaning;
+        }
+        kashidaEl.textContent = applyKashida(state.arBaseText, state.kashida) || '—';
+
+        const subInput = document.getElementById('subtitleInput');
+        if (subInput && !state.subtitleCustom) {
+            subInput.value = getAutoSubtitle();
+        }
+    }
+
+    function applyPalette(paletteId) {
+        const p = PALETTES.find((item) => item.id === paletteId);
+        if (!p) return;
+        state.paletteId = p.id;
+        state.bgColor = p.bg;
+        state.enColor = p.en;
+        state.arColor = p.ar;
+        state.pattern = p.pattern ? 'geometric' : 'none';
+
+        document.getElementById('paletteTitle').textContent = p.name;
+        document.getElementById('bgColorPicker').value = p.bg;
+        document.getElementById('enColorPicker').value = p.en;
+        document.getElementById('arColorPicker').value = p.ar;
+        document.getElementById('bgHexText').textContent = p.bg;
+        document.getElementById('enHexText').textContent = p.en;
+        document.getElementById('arHexText').textContent = p.ar;
+        document.getElementById('patternSelect').value = state.pattern;
+
+        document.querySelectorAll('.palette-swatch-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.palette === p.id);
+        });
+
+        renderLivePreview();
+    }
+
+    function applyDevice(deviceId) {
+        const spec = DEVICES[deviceId];
+        if (!spec) return;
+        state.device = deviceId;
+
+        document.querySelectorAll('#deviceGrid .choice-card').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.device === deviceId);
+        });
+
+        document.getElementById('resBadge').textContent = `${spec.width}×${spec.height}`;
+        document.getElementById('stageDeviceLabel').textContent = `${spec.label} • ${spec.width}×${spec.height} px`;
+        document.getElementById('modalDeviceTitle').textContent = `Fullscreen HD Preview • ${spec.width}×${spec.height} px`;
+
+        const bezel = document.getElementById('deviceBezel');
+        const screen = document.getElementById('deviceScreen');
+        const notch = document.getElementById('deviceNotch');
+        bezel.style.borderRadius = spec.bezelRadius;
+        screen.style.borderRadius = spec.screenRadius;
+        notch.style.display = spec.notch ? 'flex' : 'none';
+
+        updateDownloadLabels();
+        renderLivePreview();
+    }
+
+    function applyPreset(preset) {
+        state.enText = preset.en;
+        state.arBaseText = preset.ar;
+        state.autoSync = true;
+        state.pack = 'quick';
+        state.packKey = 'quick:' + preset.en;
+        state.packMeta = null;
+        state.subtitleCustom = false;
+        state.weave = preset.weave;
+        state.kashida = preset.kashida;
+        state.arFont = preset.arFont;
+        state.enFont = preset.enFont;
+
+        document.getElementById('enInput').value = preset.en;
+        document.getElementById('arInput').value = preset.ar;
+        document.getElementById('kashidaSlider').value = preset.kashida;
+        document.getElementById('kashidaVal').textContent = `${preset.kashida}%`;
+        document.getElementById('arFontSelect').value = preset.arFont;
+        document.getElementById('enFontSelect').value = preset.enFont;
+        setKashidaLock(false);
+
+        document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.weave === preset.weave);
+        });
+
+        document.querySelectorAll('.preset-pill').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.preset === preset.en);
+        });
+
+        syncPackGridActive();
+        updateValidationUI();
+        applyPalette(preset.palette);
+        preloadCanvasFonts().then(renderLivePreview);
+    }
+
+    function applyPackItem(pack, item, num) {
+        state.pack = pack;
+        state.packKey = pack === 'names99' ? ('names99:' + num) : pack === 'verses' ? ('verses:' + item.ref) : ('phrases:' + item.en);
+        state.autoSync = true;
+        state.subtitleCustom = false;
+        state.enText = pack === 'verses' ? '' : item.en;
+        state.arBaseText = item.ar;
+        if (pack === 'names99' || pack === 'verses') state.kashida = 0;
+
+        state.packMeta = pack === 'verses'
+            ? { label: 'Quran ' + item.ref.replace('Quran ', ''), meaning: item.en, status: 'verified' }
+            : pack === 'names99'
+                ? { label: `99 Names • #${num} ${item.en}`, meaning: item.meaning, status: 'verified' }
+                : { label: `Phrase • ${item.en}`, meaning: item.meaning, status: 'verified' };
+
+        if (pack === 'verses') state.arFont = 'Amiri';
+        else if (pack === 'names99') state.arFont = 'Aref Ruqaa';
+        else state.arFont = 'Aref Ruqaa';
+
+        document.getElementById('enInput').value = state.enText;
+        document.getElementById('arInput').value = state.arBaseText;
+        document.getElementById('kashidaSlider').value = state.kashida;
+        document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
+        document.getElementById('arFontSelect').value = state.arFont;
+        setKashidaLock(pack === 'names99' || pack === 'verses');
+
+        document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
+        syncPackGridActive();
+        updateValidationUI();
+        preloadCanvasFonts().then(renderLivePreview);
+    }
+
+    let activePackTab = 'quick';
+    let packSearchQuery = '';
+
+    function buildPackGrid() {
+        const grid = document.getElementById('packGrid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        let items = [];
+        if (activePackTab === 'quick') {
+            items = QUICK_PRESETS.map((p) => ({ key: 'quick:' + p.en, ar: p.ar, en: p.en, preset: p, title: p.en, search: `${p.en} ${p.ar}` }));
+        } else if (activePackTab === 'names99') {
+            items = NAMES99.map((n, i) => ({ key: 'names99:' + (i + 1), ar: n.ar, en: n.en, num: i + 1, item: n, pack: 'names99', title: n.meaning, search: `${i + 1} ${n.en} ${n.ar} ${n.meaning}` }));
+        } else if (activePackTab === 'verses') {
+            items = VERSES.map((v) => ({ key: 'verses:' + v.ref, ar: v.ar, en: v.ref, item: v, pack: 'verses', title: v.en, search: `${v.ref} ${v.en} ${v.ar}` }));
+        } else {
+            items = PHRASES.map((p) => ({ key: 'phrases:' + p.en, ar: p.ar, en: p.en, item: p, pack: 'phrases', title: p.meaning, search: `${p.en} ${p.ar} ${p.meaning}` }));
+        }
+
+        const q = packSearchQuery.trim().toLowerCase();
+        if (q) {
+            items = items.filter((entry) => entry.search.toLowerCase().includes(q));
+        }
+
+        if (!items.length) {
+            grid.innerHTML = '<div class="pack-empty">No matches in this tab. Try another search term or switch tabs.</div>';
+            return;
+        }
+
+        items.forEach((entry) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'pack-item';
+            btn.dataset.packKey = entry.key;
+            btn.title = entry.title;
+            btn.innerHTML = `${entry.num ? `<span class="pack-num">${entry.num}</span>` : ''}<span class="pack-ar">${entry.ar}</span><span class="pack-en">${entry.en}</span>`;
+            btn.addEventListener('click', () => {
+                if (entry.preset) {
+                    applyPreset(entry.preset);
+                } else {
+                    applyPackItem(entry.pack, entry.item, entry.num);
+                }
+            });
+            grid.appendChild(btn);
+        });
+
+        syncPackGridActive();
+    }
+
+    function syncPackGridActive() {
+        document.querySelectorAll('#packGrid .pack-item').forEach((b) => {
+            b.classList.toggle('active', b.dataset.packKey === state.packKey);
+        });
+    }
+
+    function inspireMe() {
+        const r = Math.random();
+        if (r < 0.35) {
+            const p = QUICK_PRESETS[Math.floor(Math.random() * QUICK_PRESETS.length)];
+            applyPreset(p);
+        } else if (r < 0.6) {
+            const idx = Math.floor(Math.random() * NAMES99.length);
+            applyPackItem('names99', NAMES99[idx], idx + 1);
+        } else if (r < 0.8) {
+            const v = VERSES[Math.floor(Math.random() * VERSES.length)];
+            applyPackItem('verses', v);
+        } else {
+            const ph = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+            applyPackItem('phrases', ph);
+        }
+        const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+        applyPalette(pal.id);
+
+        if (Math.random() < 0.5) {
+            const styles = ['solid', 'radial', 'linear'];
+            state.bgStyle = styles[Math.floor(Math.random() * styles.length)];
+            document.getElementById('bgStyleSelect').value = state.bgStyle;
+        }
+        renderLivePreview();
+    }
+
+    // Canvas does not reliably trigger webfont loads — preload the active pair, then render.
+    function ensureFontLoaded(weight, family) {
+        if (!document.fonts || !document.fonts.load) return Promise.resolve();
+        return document.fonts.load(`${weight} 32px "${family}"`).catch(() => null);
+    }
+
+    function preloadCanvasFonts() {
+        const enWeight = SINGLE_WEIGHT_FONTS.has(state.enFont) ? '400' : (state.enFont === 'Playfair Display' ? '900' : '800');
+        const arWeight = SINGLE_WEIGHT_FONTS.has(state.arFont) ? '400' : '700';
+        return Promise.all([
+            ensureFontLoaded(enWeight, state.enFont),
+            ensureFontLoaded(arWeight, state.arFont),
+        ]).then(() => true);
+    }
+
+    // 13. Bootstrap & Event Wiring
+    function init() {
+        try {
+            // Build Top Preset Pills
+            const presetStrip = document.getElementById('presetStrip');
+            QUICK_PRESETS.forEach((preset, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'preset-pill' + (idx === 0 ? ' active' : '');
+                btn.dataset.preset = preset.en;
+                btn.innerHTML = `<span>${preset.en}</span><span class="ar-mini">${preset.ar}</span>`;
+                btn.addEventListener('click', () => applyPreset(preset));
+                presetStrip.appendChild(btn);
+            });
+
+            // Build Palette Swatch Grid
+            const paletteGrid = document.getElementById('paletteGrid');
+            PALETTES.forEach((p) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'palette-swatch-btn' + (p.id === state.paletteId ? ' active' : '');
+                btn.dataset.palette = p.id;
+                btn.innerHTML = `
+      <span class="swatch-circle" style="background:${p.bg}">
+        <span style="background:${p.ar}"></span>
+      </span>
+      <span class="swatch-name">${p.name.split(' ')[0]}</span>
+    `;
+                btn.addEventListener('click', () => applyPalette(p.id));
+                paletteGrid.appendChild(btn);
+            });
+
+            // Content Library tabs & grid
+            document.querySelectorAll('.pack-tab').forEach((tab) => {
+                tab.addEventListener('click', () => {
+                    activePackTab = tab.dataset.pack;
+                    document.querySelectorAll('.pack-tab').forEach((t) => t.classList.toggle('active', t === tab));
+                    document.getElementById('packLabel').textContent = {
+                        quick: 'Quick Names',
+                        names99: '99 Names of Allah',
+                        verses: 'Quranic Verses',
+                        phrases: 'Phrases',
+                    }[activePackTab];
+                    buildPackGrid();
+                });
+            });
+            buildPackGrid();
+
+            // Content Library Search
+            document.getElementById('packSearchInput').addEventListener('input', (e) => {
+                packSearchQuery = e.target.value || '';
+                buildPackGrid();
+            });
+
+            // Subtitle toggle & custom text
+            document.getElementById('showSubtitleToggle').addEventListener('change', (e) => {
+                state.showSubtitle = e.target.checked;
+                const subInput = document.getElementById('subtitleInput');
+                subInput.style.display = state.showSubtitle ? 'block' : 'none';
+                if (state.showSubtitle && !state.subtitleCustom) {
+                    subInput.value = getAutoSubtitle();
+                }
+                renderLivePreview();
+            });
+
+            document.getElementById('subtitleInput').addEventListener('input', (e) => {
+                state.subtitleText = e.target.value;
+                state.subtitleCustom = state.subtitleText.trim().length > 0;
+                renderLivePreview();
+            });
+
+            // English Name Input
+            document.getElementById('enInput').addEventListener('input', (e) => {
+                state.enText = e.target.value;
+                state.pack = 'custom';
+                state.packKey = null;
+                state.packMeta = null;
+                setKashidaLock(false);
+                document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
+                syncPackGridActive();
+                updateValidationUI();
+                renderLivePreview();
+            });
+
+            // Direct Arabic Input
+            document.getElementById('arInput').addEventListener('input', (e) => {
+                state.arBaseText = e.target.value.replace(/ـ+/g, '');
+                state.autoSync = false;
+                state.pack = 'custom';
+                state.packKey = null;
+                state.packMeta = null;
+                setKashidaLock(false);
+                syncPackGridActive();
+                updateValidationUI();
+                renderLivePreview();
+            });
+
+            // Auto-Translate Button
+            document.getElementById('autoTranslateBtn').addEventListener('click', () => {
+                state.autoSync = true;
+                state.pack = 'custom';
+                state.packKey = null;
+                state.packMeta = null;
+                setKashidaLock(false);
+                syncPackGridActive();
+                updateValidationUI();
+                renderLivePreview();
+            });
+
+            // Weave Mode Cards
+            document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.weave = btn.dataset.weave;
+                    document.querySelectorAll('#weaveGrid .choice-card').forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderLivePreview();
+                });
+            });
+
+            // Sliders
+            document.getElementById('kashidaSlider').addEventListener('input', (e) => {
+                state.kashida = Number(e.target.value);
+                document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
+                document.getElementById('kashidaPreview').textContent = applyKashida(state.arBaseText, state.kashida) || '—';
+                renderLivePreview();
+            });
+
+            document.getElementById('scaleSlider').addEventListener('input', (e) => {
+                state.scale = Number(e.target.value);
+                document.getElementById('scaleVal').textContent = `${state.scale}%`;
+                renderLivePreview();
+            });
+
+            document.getElementById('offsetSlider').addEventListener('input', (e) => {
+                state.offsetY = Number(e.target.value);
+                document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
+                renderLivePreview();
+            });
+
+            // Font Selectors
+            document.getElementById('arFontSelect').addEventListener('change', (e) => {
+                state.arFont = e.target.value;
+                preloadCanvasFonts().then(renderLivePreview);
+            });
+
+            document.getElementById('enFontSelect').addEventListener('change', (e) => {
+                state.enFont = e.target.value;
+                preloadCanvasFonts().then(renderLivePreview);
+            });
+
+            // Custom Color Pickers
+            document.getElementById('bgColorPicker').addEventListener('input', (e) => {
+                state.bgColor = e.target.value;
+                document.getElementById('bgHexText').textContent = state.bgColor;
+                document.getElementById('paletteTitle').textContent = 'Custom Palette';
+                renderLivePreview();
+            });
+
+            document.getElementById('enColorPicker').addEventListener('input', (e) => {
+                state.enColor = e.target.value;
+                document.getElementById('enHexText').textContent = state.enColor;
+                document.getElementById('paletteTitle').textContent = 'Custom Palette';
+                renderLivePreview();
+            });
+
+            document.getElementById('arColorPicker').addEventListener('input', (e) => {
+                state.arColor = e.target.value;
+                document.getElementById('arHexText').textContent = state.arColor;
+                document.getElementById('paletteTitle').textContent = 'Custom Palette';
+                renderLivePreview();
+            });
+
+            // Backdrop style & pattern
+            document.getElementById('bgStyleSelect').addEventListener('change', (e) => {
+                state.bgStyle = e.target.value;
+                renderLivePreview();
+            });
+
+            document.getElementById('patternSelect').addEventListener('change', (e) => {
+                state.pattern = e.target.value;
+                renderLivePreview();
+            });
+
+            document.getElementById('frameSelect').addEventListener('change', (e) => {
+                state.frame = e.target.value;
+                renderLivePreview();
+            });
+
+            // Export format
+            document.getElementById('exportFormatSelect').addEventListener('change', (e) => {
+                state.exportFormat = e.target.value;
+                updateDownloadLabels();
+            });
+
+            // Clock Toggle
+            document.getElementById('clockPreviewToggle').addEventListener('change', (e) => {
+                state.showClock = e.target.checked;
+                renderLivePreview();
+            });
+
+            // Device Cards
+            document.querySelectorAll('#deviceGrid .choice-card').forEach((btn) => {
+                btn.addEventListener('click', () => applyDevice(btn.dataset.device));
+            });
+
+            // Shuffle / Inspire Me
+            document.getElementById('shuffleBtn').addEventListener('click', inspireMe);
+
+            // Share / Copy / Save
+            document.getElementById('copyLinkBtn').addEventListener('click', copyShareLink);
+            document.getElementById('copyImageBtn').addEventListener('click', copyWallpaperImage);
+            document.getElementById('shareBtn').addEventListener('click', nativeShare);
+            document.getElementById('saveDesignBtn').addEventListener('click', saveToGallery);
+
+            // Fullscreen Modal
+            const modal = document.getElementById('fullscreenModal');
+            const openModal = () => {
+                modal.classList.add('open');
+                renderFullscreenPreview();
+            };
+            const closeModal = () => modal.classList.remove('open');
+
+            document.getElementById('openModalTopBtn').addEventListener('click', openModal);
+            document.getElementById('openModalStageBtn').addEventListener('click', openModal);
+            document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal || e.target.id === 'modalCanvasWrap') closeModal();
+            });
+
+            // Keyboard shortcuts (skip while typing or holding modifiers)
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeModal();
+                    return;
+                }
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+                if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+                const k = e.key.toLowerCase();
+                if (k === 'f') openModal();
+                else if (k === 'd') exportWallpaper();
+                else if (k === 's') inspireMe();
+                else if (k === 'c') copyShareLink();
+            });
+
+            // Download Buttons
+            document.getElementById('downloadTopBtn').addEventListener('click', exportWallpaper);
+            document.getElementById('downloadStageBtn').addEventListener('click', exportWallpaper);
+            document.getElementById('modalDownloadBtn').addEventListener('click', exportWallpaper);
+
+            // Resize & Font Load Re-renders
+            syncTopbarHeight();
+            window.addEventListener('resize', () => {
+                syncTopbarHeight();
+                renderLivePreview();
+            });
+
+            // Live clock keeps the preview honest (re-render every 30s)
+            window.__khattClockTimer = setInterval(() => {
+                if (state.showClock) renderLivePreview();
+            }, 30000);
+
+            // Immediate Initial Render (or restore shared link)
+            refreshGallery();
+            const restored = restoreFromHash();
+            if (!restored) {
+                updateValidationUI();
+                applyDevice('phone');
+                renderLivePreview();
+            }
+
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => {
+                    renderLivePreview();
+                });
+            }
+
+            preloadCanvasFonts().then(() => {
+                renderLivePreview();
+            });
+
+            // First-visit welcome
+            try {
+                if (!localStorage.getItem('khatt-seen-v2')) {
+                    setTimeout(() => showToast('Welcome! Type your name ✨ or tap Inspire Me'), 900);
+                    localStorage.setItem('khatt-seen-v2', '1');
+                }
+            } catch (e) {
+                /* ignore */
+            }
+        } catch (err) {
+            console.error('Initialization error:', err);
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();

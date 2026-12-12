@@ -1,0 +1,3111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Khatt Studio — Arabic Calligraphy Name Wallpaper Maker</title>
+  <meta name="description" content="Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds. 99 Names of Allah, Quranic verses & phrases, live lockscreen preview, 4K export — free, no signup." />
+  <meta name="keywords" content="arabic calligraphy, islamic wallpaper, name wallpaper maker, 99 names of allah wallpaper, quran wallpaper, khatt studio, 4k phone wallpaper" />
+  <meta property="og:title" content="Khatt Studio — Arabic Calligraphy Name Wallpaper Maker" />
+  <meta property="og:description" content="Type a name → get a stunning bilingual Arabic–English calligraphy wallpaper. 99 Names of Allah, Quranic verses & phrases. Free 4K export." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Khatt Studio — Arabic Calligraphy Name Wallpaper Maker" />
+  <meta name="twitter:description" content="Type a name → get a stunning bilingual Arabic–English calligraphy wallpaper. Free 4K export." />
+  <meta name="theme-color" content="#f6f7f9" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='30' fill='white' text-anchor='middle'%3E%D8%AE%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Aref+Ruqaa:wght@400;700&family=Bebas+Neue&family=Cairo:wght@700;800&family=El+Messiri:wght@600;700&family=Gulzar&family=Katibeh&family=Lalezar&family=Markazi+Text:wght@600;700&family=Mirza&family=Montserrat:wght@700;800;900&family=Noto+Kufi+Arabic:wght@700;800&family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@700;800&family=Rakkas&family=Reem+Kufi:wght@500;700&family=Scheherazade+New:wght@700&family=Vibes&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-app: #f6f7f9;
+      --bg-surface: #ffffff;
+      --bg-muted: #f1f3f5;
+      --border: #e2e6ec;
+      --border-strong: #cbd2dc;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #0f172a;
+      --accent-hover: #1e293b;
+      --emerald-bg: #ecfdf5;
+      --emerald-text: #065f46;
+      --emerald-border: #a7f3d0;
+      --amber-bg: #fffbeb;
+      --amber-text: #92400e;
+      --amber-border: #fde68a;
+      --sky-bg: #f0f9ff;
+      --sky-text: #075985;
+      --sky-border: #bae6fd;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 12px 32px -8px rgba(15, 23, 42, 0.14);
+      --shadow-device: 0 28px 64px -14px rgba(15, 23, 42, 0.34);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      min-height: 60px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Aref Ruqaa', 'Amiri', serif;
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+      border: 1px solid var(--emerald-border);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot-live {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+    }
+
+    .preset-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      max-width: 100%;
+      padding: 2px 0;
+      scrollbar-width: none;
+    }
+    .preset-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .preset-pill {
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .preset-pill:hover {
+      background: var(--bg-muted);
+      border-color: var(--border-strong);
+    }
+    .preset-pill.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .preset-pill .ar-mini {
+      font-family: 'Amiri', serif;
+      font-size: 13px;
+      opacity: 0.85;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover {
+      background: var(--bg-muted);
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    /* Main Split Workspace */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 1520px;
+      margin: 0 auto;
+    }
+
+    @media (min-width: 960px) {
+      .workspace {
+        flex-direction: row;
+        align-items: flex-start;
+        min-height: calc(100vh - 61px);
+      }
+    }
+
+    /* Preview Stage (Top on Mobile, Left/Center Sticky on Desktop) */
+    .preview-stage {
+      width: 100%;
+      background-color: #eef1f5;
+      background-image:
+        radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+      background-size: 18px 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    @media (min-width: 960px) {
+      .preview-stage {
+        flex: 1 1 auto;
+        position: sticky;
+        top: 61px;
+        min-height: calc(100vh - 61px);
+        padding: 24px;
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+      }
+    }
+
+    .stage-bar {
+      width: 100%;
+      max-width: 620px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stage-info {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .stage-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .checkbox-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+    .checkbox-pill:hover {
+      background: var(--bg-muted);
+    }
+    .checkbox-pill input {
+      accent-color: var(--accent);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+
+    /* Device Frame & Explicit Canvas Container */
+    .canvas-viewport {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 360px;
+      padding: 4px;
+    }
+
+    .device-bezel {
+      position: relative;
+      background: #0b0f17;
+      padding: 9px;
+      border-radius: 36px;
+      box-shadow: var(--shadow-device);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-radius 0.25s ease;
+    }
+
+    .device-notch {
+      position: absolute;
+      top: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 72px;
+      height: 16px;
+      background: #05070b;
+      border-radius: 999px;
+      z-index: 5;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 7px;
+    }
+
+    .device-notch::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #1e293b;
+    }
+
+    .device-screen {
+      overflow: hidden;
+      border-radius: 28px;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 0;
+    }
+
+    #previewCanvas {
+      display: block;
+      background: #ffffff;
+    }
+
+    .stage-footer {
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .stage-hint {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .stage-hint b {
+      color: var(--text-secondary);
+      font-weight: 800;
+    }
+
+    /* Controls Sidebar */
+    .controls-panel {
+      width: 100%;
+      background: var(--bg-surface);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    @media (min-width: 960px) {
+      .controls-panel {
+        width: 430px;
+        min-width: 430px;
+        max-width: 430px;
+        padding: 24px;
+      }
+    }
+
+    .section-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .status-verified {
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+      border-color: var(--emerald-border);
+    }
+    .status-warning {
+      background: var(--amber-bg);
+      color: var(--amber-text);
+      border-color: var(--amber-border);
+    }
+    .status-phonetic {
+      background: var(--sky-bg);
+      color: var(--sky-text);
+      border-color: var(--sky-border);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .link-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .text-input:focus, .select-input:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .arabic-input {
+      font-family: 'Amiri', 'Aref Ruqaa', serif;
+      font-size: 20px;
+      text-align: right;
+      direction: rtl;
+    }
+
+    .meaning-box {
+      background: var(--bg-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .meaning-text {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .kashida-preview {
+      font-family: 'Amiri', serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      direction: rtl;
+      flex-shrink: 0;
+    }
+
+    /* Option Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .choice-card {
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .choice-card:hover {
+      background: var(--bg-muted);
+    }
+    .choice-card.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .choice-title {
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .choice-sub {
+      font-size: 11px;
+      opacity: 0.75;
+    }
+
+    /* Sliders */
+    .slider-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+    .slider-label {
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+    .slider-val {
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    input[type='range'] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+    input[type='range']:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .lock-note {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber-text);
+    }
+
+    /* Content Library */
+    .pack-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pack-tab {
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pack-tab:hover {
+      background: var(--bg-muted);
+    }
+    .pack-tab.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .pack-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      max-height: 252px;
+      overflow-y: auto;
+      padding: 2px;
+      scrollbar-width: thin;
+    }
+
+    .pack-item {
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: left;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .pack-item:hover {
+      background: var(--bg-muted);
+      border-color: var(--border-strong);
+    }
+    .pack-item.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .pack-ar {
+      font-family: 'Amiri', 'Aref Ruqaa', serif;
+      font-size: 15px;
+      font-weight: 700;
+      direction: rtl;
+      text-align: right;
+      line-height: 1.35;
+    }
+    .pack-en {
+      font-size: 10px;
+      font-weight: 800;
+      opacity: 0.7;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pack-num {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      font-size: 8.5px;
+      font-weight: 800;
+      opacity: 0.55;
+    }
+
+    /* Color Palettes */
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .palette-swatch-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      border-radius: var(--radius-sm);
+      padding: 7px 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+    .palette-swatch-btn:hover {
+      background: var(--bg-muted);
+    }
+    .palette-swatch-btn.active {
+      border: 2px solid var(--accent);
+      background: var(--bg-muted);
+    }
+
+    .swatch-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .swatch-circle span {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 10px;
+      height: 10px;
+      border-top-left-radius: 4px;
+    }
+    .swatch-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .color-pickers-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .color-chip {
+      border: 1px solid var(--border);
+      background: var(--bg-muted);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+    }
+    .color-chip input[type='color'] {
+      width: 22px;
+      height: 22px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+    .color-chip-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      overflow: hidden;
+    }
+    .color-chip-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .color-chip-hex {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* My Designs Gallery */
+    .gallery-grid {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 2px 8px;
+      scrollbar-width: thin;
+      min-height: 148px;
+      align-items: flex-start;
+    }
+    .gallery-item {
+      position: relative;
+      flex-shrink: 0;
+    }
+    .gallery-item img {
+      width: 76px;
+      height: 140px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .gallery-item img:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+    .gallery-del {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+      border: none;
+      cursor: pointer;
+      font-size: 11px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gallery-empty {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    /* Fullscreen Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(9, 13, 22, 0.92);
+      backdrop-filter: blur(10px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-top {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #ffffff;
+    }
+    .modal-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      overflow: hidden;
+      padding: 12px 0;
+    }
+    #fullscreenCanvas {
+      display: block;
+      border-radius: 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .modal-hint {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 120;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 11px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">خ</div>
+      <span class="brand-title">Khatt Studio</span>
+      <span class="brand-tag"><span class="dot-live"></span> Free · No signup · 4K</span>
+    </div>
+
+    <div class="preset-strip" id="presetStrip" aria-label="Quick name presets"></div>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn" id="openModalTopBtn" title="Fullscreen preview (F)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+        </svg>
+        <span>Fullscreen</span>
+      </button>
+      <button type="button" class="btn btn-primary" id="downloadTopBtn" title="Download wallpaper (D)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+        </svg>
+        <span>Download Wallpaper</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Live Preview Stage (Guaranteed Visible First on Mobile & Sticky on Desktop) -->
+    <main class="preview-stage" id="previewStage">
+      <div class="stage-bar">
+        <div class="stage-info">
+          <span class="dot-live"></span>
+          <span id="stageDeviceLabel">Phone • 1290×2796 px</span>
+        </div>
+
+        <div class="stage-controls">
+          <label class="checkbox-pill">
+            <input type="checkbox" id="clockPreviewToggle" checked />
+            <span>Lockscreen Clock</span>
+          </label>
+          <button type="button" class="btn" id="openModalStageBtn" style="padding: 5px 10px; font-size: 11.5px;" title="Fullscreen (F)">
+            Fullscreen Preview
+          </button>
+        </div>
+      </div>
+
+      <div class="canvas-viewport" id="canvasViewport">
+        <div class="device-bezel" id="deviceBezel">
+          <div class="device-notch" id="deviceNotch"></div>
+          <div class="device-screen" id="deviceScreen">
+            <canvas id="previewCanvas" width="240" height="520"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage-footer">
+        <button type="button" class="btn" id="shuffleBtn" title="Random design (S)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+          <span>Inspire Me</span>
+        </button>
+        <button type="button" class="btn" id="copyLinkBtn" title="Copy shareable link (C)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+          </svg>
+          <span>Copy Link</span>
+        </button>
+        <button type="button" class="btn" id="shareBtn" title="Share via your device">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
+          </svg>
+          <span>Share</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="downloadStageBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span id="downloadStageLabel">Download PNG (1290×2796)</span>
+        </button>
+      </div>
+
+      <div class="stage-hint">Shortcuts — <b>S</b> shuffle · <b>D</b> download · <b>F</b> fullscreen · <b>C</b> copy link · <b>Esc</b> close</div>
+    </main>
+
+    <!-- Controls Panel -->
+    <aside class="controls-panel">
+      <!-- 1. Name & Arabic Validator -->
+      <section class="section-card">
+        <div class="section-header">
+          <span class="section-title">1. Bilingual Name & Script</span>
+          <span class="status-pill status-verified" id="statusPill">Verified Arabic Name • Light</span>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="enInput">English Name or Word</label>
+          <input
+            type="text"
+            id="enInput"
+            class="text-input"
+            value="NOOR"
+            maxlength="40"
+            placeholder="e.g. Noor, Taqwa, Iman, Hidayah, Aisha..."
+          />
+        </div>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <label class="field-label" for="arInput">Arabic Script (Editable)</label>
+            <button type="button" class="link-btn" id="autoTranslateBtn">Auto-translate</button>
+          </div>
+          <input
+            type="text"
+            id="arInput"
+            class="text-input arabic-input"
+            value="نور"
+            maxlength="80"
+            placeholder="اكتب الاسم بالعربية..."
+          />
+        </div>
+
+        <div class="meaning-box">
+          <span class="meaning-text" id="meaningText">Light, Divine Radiance</span>
+          <span class="kashida-preview" id="kashidaPreview">نـــــور</span>
+        </div>
+      </section>
+
+      <!-- 2. Content Library -->
+      <section class="section-card">
+        <div class="section-header">
+          <span class="section-title">2. Content Library</span>
+          <span class="status-pill status-phonetic" id="packLabel">Quick Names</span>
+        </div>
+
+        <div class="pack-tabs" id="packTabs">
+          <button type="button" class="pack-tab active" data-pack="quick">Names</button>
+          <button type="button" class="pack-tab" data-pack="names99">99 Names</button>
+          <button type="button" class="pack-tab" data-pack="verses">Verses</button>
+          <button type="button" class="pack-tab" data-pack="phrases">Phrases</button>
+        </div>
+
+        <div class="pack-grid" id="packGrid"></div>
+      </section>
+
+      <!-- 3. Weave Style & Kashida -->
+      <section class="section-card">
+        <div class="section-header">
+          <span class="section-title">3. Weave & Calligraphic Stretch</span>
+        </div>
+
+        <div class="grid-2" id="weaveGrid">
+          <button type="button" class="choice-card active" data-weave="through-weave">
+            <span class="choice-title">Through-Letter Weave</span>
+            <span class="choice-sub">Kashida bar & dots interlace</span>
+          </button>
+          <button type="button" class="choice-card" data-weave="alternating">
+            <span class="choice-title">Alternating Letters</span>
+            <span class="choice-sub">Odd front, even behind</span>
+          </button>
+          <button type="button" class="choice-card" data-weave="knockout">
+            <span class="choice-title">Crisp Knockout</span>
+            <span class="choice-sub">Clean halo stroke cutout</span>
+          </button>
+          <button type="button" class="choice-card" data-weave="arabic-front">
+            <span class="choice-title">Arabic Front</span>
+            <span class="choice-sub">Calligraphy layered over</span>
+          </button>
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-header">
+            <span class="slider-label">Kashida Stretch (تطويل)</span>
+            <span class="slider-val" id="kashidaVal">65%</span>
+          </div>
+          <input type="range" id="kashidaSlider" min="0" max="100" step="5" value="65" />
+          <span class="lock-note" id="kashidaLockNote" style="display: none;">🔒 Kashida locked — sacred text is never stretched</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label" for="arFontSelect">Arabic Calligraphy</label>
+            <select id="arFontSelect" class="select-input" style="font-size: 12.5px;">
+              <option value="Noto Kufi Arabic">Noto Kufi (Wide Bar)</option>
+              <option value="Aref Ruqaa">Aref Ruqaa (Calligraphic)</option>
+              <option value="Amiri">Amiri (Classic Naskh)</option>
+              <option value="Reem Kufi">Reem Kufi (Geometric)</option>
+              <option value="El Messiri">El Messiri (Elegant)</option>
+              <option value="Scheherazade New">Scheherazade (Book)</option>
+              <option value="Markazi Text">Markazi Text (Compact)</option>
+              <option value="Cairo">Cairo (Modern Bold)</option>
+              <option value="Rakkas">Rakkas (Ruqaa Ink)</option>
+              <option value="Vibes">Vibes (Ruqaa Script)</option>
+              <option value="Lalezar">Lalezar (Bold Display)</option>
+              <option value="Gulzar">Gulzar (Nastaliq Ink)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="enFontSelect">English Font</label>
+            <select id="enFontSelect" class="select-input" style="font-size: 12.5px;">
+              <option value="Montserrat">Montserrat Bold</option>
+              <option value="Bebas Neue">Bebas Neue Tall</option>
+              <option value="Plus Jakarta Sans">Jakarta Sans</option>
+              <option value="Playfair Display">Playfair Serif</option>
+              <option value="Poppins">Poppins Bold</option>
+              <option value="Katibeh">Katibeh (Arabic Ink)</option>
+              <option value="Rakkas">Rakkas (Ruqaa Ink)</option>
+              <option value="Vibes">Vibes (Ruqaa Script)</option>
+              <option value="Lalezar">Lalezar (Bold Display)</option>
+              <option value="Mirza">Mirza (Nastaliq Flavor)</option>
+              <option value="Gulzar">Gulzar (Nastaliq Ink)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-header">
+            <span class="slider-label">Typography Scale</span>
+            <span class="slider-val" id="scaleVal">100%</span>
+          </div>
+          <input type="range" id="scaleSlider" min="65" max="135" step="5" value="100" />
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-header">
+            <span class="slider-label">Arabic Vertical Offset</span>
+            <span class="slider-val" id="offsetVal">+4%</span>
+          </div>
+          <input type="range" id="offsetSlider" min="-25" max="25" step="1" value="4" />
+        </div>
+      </section>
+
+      <!-- 4. Color Palette & Backdrop -->
+      <section class="section-card">
+        <div class="section-header">
+          <span class="section-title">4. Palette & Backdrop</span>
+          <span style="font-size: 11.5px; font-weight: 700; color: var(--text-secondary);" id="paletteTitle">Blush Noor</span>
+        </div>
+
+        <div class="palette-grid" id="paletteGrid"></div>
+
+        <div class="color-pickers-row">
+          <label class="color-chip">
+            <input type="color" id="bgColorPicker" value="#F7E8DE" />
+            <div class="color-chip-meta">
+              <span class="color-chip-title">Backdrop</span>
+              <span class="color-chip-hex" id="bgHexText">#F7E8DE</span>
+            </div>
+          </label>
+          <label class="color-chip">
+            <input type="color" id="enColorPicker" value="#F5C76B" />
+            <div class="color-chip-meta">
+              <span class="color-chip-title">English</span>
+              <span class="color-chip-hex" id="enHexText">#F5C76B</span>
+            </div>
+          </label>
+          <label class="color-chip">
+            <input type="color" id="arColorPicker" value="#9E1919" />
+            <div class="color-chip-meta">
+              <span class="color-chip-title">Arabic</span>
+              <span class="color-chip-hex" id="arHexText">#9E1919</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label" for="bgStyleSelect">Backdrop Style</label>
+            <select id="bgStyleSelect" class="select-input" style="font-size: 12.5px;">
+              <option value="solid">Solid Color</option>
+              <option value="radial">Soft Radial Glow</option>
+              <option value="linear">Diagonal Flow</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="patternSelect">Watermark Pattern</label>
+            <select id="patternSelect" class="select-input" style="font-size: 12.5px;">
+              <option value="none">None</option>
+              <option value="geometric">Islamic Geometric</option>
+              <option value="stars">Starfield Sparkle</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Device Resolution & Export -->
+      <section class="section-card">
+        <div class="section-header">
+          <span class="section-title">5. Device Wallpaper Size</span>
+          <span style="font-size: 11.5px; font-weight: 700; color: var(--text-secondary);" id="resBadge">1290×2796</span>
+        </div>
+
+        <div class="grid-2" id="deviceGrid">
+          <button type="button" class="choice-card active" data-device="phone">
+            <span class="choice-title">Phone</span>
+            <span class="choice-sub">1290 × 2796 px</span>
+          </button>
+          <button type="button" class="choice-card" data-device="tablet">
+            <span class="choice-title">iPad / Tablet</span>
+            <span class="choice-sub">2048 × 2732 px</span>
+          </button>
+          <button type="button" class="choice-card" data-device="desktop">
+            <span class="choice-title">Desktop 4K</span>
+            <span class="choice-sub">3840 × 2160 px</span>
+          </button>
+          <button type="button" class="choice-card" data-device="square">
+            <span class="choice-title">Square</span>
+            <span class="choice-sub">2048 × 2048 px</span>
+          </button>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="exportFormatSelect">Export Format</label>
+          <select id="exportFormatSelect" class="select-input" style="font-size: 12.5px;">
+            <option value="png">PNG — lossless (recommended)</option>
+            <option value="jpg">JPG — smaller file</option>
+            <option value="webp">WebP — best compression</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- 6. My Designs -->
+      <section class="section-card">
+        <div class="section-header">
+          <span class="section-title">6. My Designs</span>
+          <button type="button" class="btn" id="saveDesignBtn" style="padding: 5px 10px; font-size: 11.5px;" title="Save current design to your gallery">Save Design</button>
+        </div>
+        <div class="gallery-grid" id="galleryGrid"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Fullscreen Preview Modal -->
+  <div class="modal-backdrop" id="fullscreenModal" role="dialog" aria-modal="true">
+    <div class="modal-top">
+      <div class="modal-title">
+        <span class="dot-live"></span>
+        <span id="modalDeviceTitle">Fullscreen HD Preview • 1290×2796 px</span>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="btn btn-primary" id="modalDownloadBtn">Download PNG</button>
+        <button type="button" class="btn" id="closeModalBtn">Close</button>
+      </div>
+    </div>
+    <div class="modal-canvas-wrap" id="modalCanvasWrap">
+      <canvas id="fullscreenCanvas" width="320" height="694"></canvas>
+    </div>
+    <div class="modal-hint">Rendered at 3× supersampled Retina precision · Exported PNG includes zero clock overlay · Live clock & Hijri date · Press Esc to close</div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast">Wallpaper downloaded!</div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // 1. Device Presets
+      const DEVICES = {
+        phone: { id: 'phone', label: 'Phone', width: 1290, height: 2796, bezelRadius: '36px', screenRadius: '28px', notch: true },
+        tablet: { id: 'tablet', label: 'iPad / Tablet', width: 2048, height: 2732, bezelRadius: '26px', screenRadius: '18px', notch: false },
+        desktop: { id: 'desktop', label: 'Desktop 4K', width: 3840, height: 2160, bezelRadius: '16px', screenRadius: '10px', notch: false },
+        square: { id: 'square', label: 'Square', width: 2048, height: 2048, bezelRadius: '22px', screenRadius: '14px', notch: false },
+      };
+
+      // 2. All 9 Curated Reference Palettes
+      const PALETTES = [
+        { id: 'blush-noor', name: 'Blush Noor', bg: '#F7E8DE', en: '#F5C76B', ar: '#9E1919', pattern: false },
+        { id: 'mint-taqwa', name: 'Mint Taqwa', bg: '#C4DFCE', en: '#111111', ar: '#149E72', pattern: false },
+        { id: 'sage-olive', name: 'Sage Olive', bg: '#879B77', en: '#F4F1DE', ar: '#3B4823', pattern: false },
+        { id: 'desert-sand', name: 'Desert Sand', bg: '#B5A88F', en: '#121212', ar: '#FFFFFF', pattern: false },
+        { id: 'sky-blue', name: 'Sky Blue', bg: '#B8D4E3', en: '#111111', ar: '#FFFFFF', pattern: false },
+        { id: 'classic-pearl', name: 'Classic Pearl', bg: '#F7F7F7', en: '#467198', ar: '#B6C9DF', pattern: true },
+        { id: 'soft-alabaster', name: 'Soft Alabaster', bg: '#EBE6DD', en: '#7D7463', ar: '#493E34', pattern: false },
+        { id: 'pure-white', name: 'Pure White', bg: '#FFFFFF', en: '#E87386', ar: '#1B499B', pattern: false },
+        { id: 'midnight-obsidian', name: 'Midnight Obsidian', bg: '#11141C', en: '#3A4254', ar: '#E6B856', pattern: true },
+      ];
+
+      // 3. Dictionary of 140+ Authentic Arabic/Islamic Names & Words
+      const ARABIC_DICT = {
+        noor: { ar: 'نور', meaning: 'Light, Divine Radiance' },
+        nur: { ar: 'نور', meaning: 'Light, Divine Radiance' },
+        iman: { ar: 'إيمان', meaning: 'Faith & Belief' },
+        emaan: { ar: 'إيمان', meaning: 'Faith & Belief' },
+        eman: { ar: 'إيمان', meaning: 'Faith & Belief' },
+        hidayah: { ar: 'هداية', meaning: 'Divine Guidance' },
+        hidaya: { ar: 'هداية', meaning: 'Divine Guidance' },
+        ayat: { ar: 'آيات', meaning: 'Signs & Verses' },
+        ayah: { ar: 'آية', meaning: 'Miracle, Sign' },
+        aisha: { ar: 'عائشة', meaning: 'Alive & Prosperous' },
+        ayesha: { ar: 'عائشة', meaning: 'Alive & Prosperous' },
+        amna: { ar: 'آمنة', meaning: 'Safe & Peaceful' },
+        amina: { ar: 'آمنة', meaning: 'Safe & Peaceful' },
+        aminah: { ar: 'آمنة', meaning: 'Safe & Peaceful' },
+        taqwa: { ar: 'تقوى', meaning: 'Piety & Mindfulness' },
+        maryam: { ar: 'مريم', meaning: 'Beloved, Devout' },
+        mariam: { ar: 'مريم', meaning: 'Beloved, Devout' },
+        huda: { ar: 'هدى', meaning: 'Right Guidance' },
+        manaf: { ar: 'مناف', meaning: 'Exalted, Elevated' },
+        fatima: { ar: 'فاطمة', meaning: 'Captivating, Gentle' },
+        fatimah: { ar: 'فاطمة', meaning: 'Captivating, Gentle' },
+        zainab: { ar: 'زينب', meaning: 'Fragrant Desert Flower' },
+        zaynab: { ar: 'زينب', meaning: 'Fragrant Desert Flower' },
+        khadija: { ar: 'خديجة', meaning: 'Trustworthy' },
+        khadijah: { ar: 'خديجة', meaning: 'Trustworthy' },
+        yusuf: { ar: 'يوسف', meaning: 'God Increases' },
+        youssef: { ar: 'يوسف', meaning: 'God Increases' },
+        ibrahim: { ar: 'إبراهيم', meaning: 'Father of Many' },
+        ali: { ar: 'علي', meaning: 'Sublime, Noble' },
+        omar: { ar: 'عمر', meaning: 'Flourishing, Long-Lived' },
+        umar: { ar: 'عمر', meaning: 'Flourishing, Long-Lived' },
+        bilal: { ar: 'بلال', meaning: 'Refreshing Moisture' },
+        layla: { ar: 'ليلى', meaning: 'Night Beauty' },
+        leila: { ar: 'ليلى', meaning: 'Night Beauty' },
+        salma: { ar: 'سلمى', meaning: 'Peaceful, Safe' },
+        zahra: { ar: 'زهراء', meaning: 'Radiant, Shining' },
+        zahraa: { ar: 'زهراء', meaning: 'Radiant, Shining' },
+        tariq: { ar: 'طارق', meaning: 'Morning Star' },
+        khalid: { ar: 'خالد', meaning: 'Eternal, Immortal' },
+        safiya: { ar: 'صفية', meaning: 'Pure, Serene' },
+        safiyyah: { ar: 'صفية', meaning: 'Pure, Serene' },
+        sumayyah: { ar: 'سمية', meaning: 'High Above, Exalted' },
+        sumaya: { ar: 'سمية', meaning: 'High Above, Exalted' },
+        malik: { ar: 'ملك', meaning: 'Sovereign, King' },
+        rayan: { ar: 'ريان', meaning: 'Gates of Paradise' },
+        rayyan: { ar: 'ريان', meaning: 'Gates of Paradise' },
+        zayd: { ar: 'زيد', meaning: 'Abundance, Growth' },
+        zaid: { ar: 'زيد', meaning: 'Abundance, Growth' },
+        hamza: { ar: 'حمزة', meaning: 'Steadfast, Lionhearted' },
+        mustafa: { ar: 'مصطفى', meaning: 'The Chosen One' },
+        mostafa: { ar: 'مصطفى', meaning: 'The Chosen One' },
+        sana: { ar: 'سناء', meaning: 'Brilliance, Splendor' },
+        hana: { ar: 'هناء', meaning: 'Bliss & Happiness' },
+        yasmin: { ar: 'ياسمين', meaning: 'Jasmine Blossom' },
+        nadia: { ar: 'نادية', meaning: 'Tender, Delicate' },
+        rami: { ar: 'رامي', meaning: 'Archer, Marksman' },
+        sami: { ar: 'سامي', meaning: 'Elevated, Sublime' },
+        karim: { ar: 'كريم', meaning: 'Generous, Noble' },
+        kareem: { ar: 'كريم', meaning: 'Generous, Noble' },
+        barakah: { ar: 'بركة', meaning: 'Divine Blessing' },
+        sabr: { ar: 'صبر', meaning: 'Patience & Perseverance' },
+        shukr: { ar: 'شكر', meaning: 'Gratitude' },
+        salam: { ar: 'سلام', meaning: 'Peace & Harmony' },
+        salaam: { ar: 'سلام', meaning: 'Peace & Harmony' },
+        rahmah: { ar: 'رحمة', meaning: 'Mercy & Compassion' },
+        rahma: { ar: 'رحمة', meaning: 'Mercy & Compassion' },
+        jannah: { ar: 'جنة', meaning: 'Paradise, Garden' },
+        fajr: { ar: 'فجر', meaning: 'Dawn, Daybreak' },
+        qamar: { ar: 'قمر', meaning: 'Moon' },
+        shams: { ar: 'شمس', meaning: 'Sun' },
+        amal: { ar: 'أمل', meaning: 'Hope & Aspiration' },
+        adam: { ar: 'آدم', meaning: 'Earth, Mankind' },
+        muhammad: { ar: 'محمد', meaning: 'Praiseworthy' },
+        mohammed: { ar: 'محمد', meaning: 'Praiseworthy' },
+        mohamed: { ar: 'محمد', meaning: 'Praiseworthy' },
+        ahmed: { ar: 'أحمد', meaning: 'Highly Praised' },
+        ahmad: { ar: 'أحمد', meaning: 'Highly Praised' },
+        sara: { ar: 'سارة', meaning: 'Pure, Joyful' },
+        sarah: { ar: 'سارة', meaning: 'Pure, Joyful' },
+        amira: { ar: 'أميرة', meaning: 'Princess, Leader' },
+        amir: { ar: 'أمير', meaning: 'Prince, Commander' },
+        anas: { ar: 'أنس', meaning: 'Kindness, Affection' },
+        hussein: { ar: 'حسين', meaning: 'Good & Handsome' },
+        hassan: { ar: 'حسن', meaning: 'Beautiful, Good' },
+        abubakr: { ar: 'أبو بكر', meaning: 'Noble Companion' },
+        osman: { ar: 'عثمان', meaning: 'Wise, Prudent' },
+        abbas: { ar: 'عباس', meaning: 'Lion, Stern' },
+        jafar: { ar: 'جعفر', meaning: 'River, Stream' },
+        salman: { ar: 'سلمان', meaning: 'Safe & Sound' },
+        suleiman: { ar: 'سليمان', meaning: 'Man of Peace' },
+        nuh: { ar: 'نوح', meaning: 'Rest & Comfort' },
+        musa: { ar: 'موسى', meaning: 'Drawn from Water' },
+        isa: { ar: 'عيسى', meaning: 'God Saves' },
+        yahya: { ar: 'يحيى', meaning: 'He Lives' },
+        idris: { ar: 'إدريس', meaning: 'Studious & Learned' },
+        harun: { ar: 'هارون', meaning: 'Exalted, Mountain' },
+        zakariya: { ar: 'زكريا', meaning: 'God Remembers' },
+        ayub: { ar: 'أيوب', meaning: 'Patient & Repentant' },
+        ayoub: { ar: 'أيوب', meaning: 'Patient & Repentant' },
+        dawood: { ar: 'داوود', meaning: 'Beloved' },
+        dawud: { ar: 'داوود', meaning: 'Beloved' },
+        ismail: { ar: 'إسماعيل', meaning: 'God Hears' },
+        ishaq: { ar: 'إسحاق', meaning: 'He Laughs' },
+        yaqub: { ar: 'يعقوب', meaning: 'Successor' },
+        lut: { ar: 'لوط', meaning: 'Hidden, Veiled' },
+        yunus: { ar: 'يونس', meaning: 'Dove' },
+        saleh: { ar: 'صالح', meaning: 'Righteous & Virtuous' },
+        hud: { ar: 'هود', meaning: 'Guidance' },
+        shuaib: { ar: 'شعيب', meaning: 'Branch, Path' },
+        asma: { ar: 'أسماء', meaning: 'Exalted Names' },
+        ruqayya: { ar: 'رقية', meaning: 'Charm & Ascension' },
+        hafsa: { ar: 'حفصة', meaning: 'Protector, Gatherer' },
+        juwayriya: { ar: 'جويرية', meaning: 'Little Rose' },
+        nusayba: { ar: 'نسيبة', meaning: 'Noble Lineage' },
+        rumaysa: { ar: 'رميساء', meaning: 'Like a Gentle Breeze' },
+        maymunah: { ar: 'ميمونة', meaning: 'Blessed & Auspicious' },
+        zubair: { ar: 'زبير', meaning: 'Strong & Intelligent' },
+        talha: { ar: 'طلحة', meaning: 'Fruit-bearing Tree' },
+        saad: { ar: 'سعد', meaning: 'Fortune & Happiness' },
+        muadh: { ar: 'معاذ', meaning: 'Protected, Sheltered' },
+        faisal: { ar: 'فيصل', meaning: 'Decisive Judge' },
+        nasser: { ar: 'ناصر', meaning: 'Helper, Supporter' },
+        rashid: { ar: 'رشيد', meaning: 'Rightly Guided' },
+        aziz: { ar: 'عزيز', meaning: 'Mighty & Dear' },
+        ghalib: { ar: 'غالب', meaning: 'Victor, Prevailing' },
+        farah: { ar: 'فرح', meaning: 'Joy & Delight' },
+        lina: { ar: 'لينا', meaning: 'Tender & Soft' },
+        jana: { ar: 'جنى', meaning: 'Garden Harvest' },
+        reem: { ar: 'ريم', meaning: 'White Gazelle' },
+        mariya: { ar: 'مارية', meaning: 'Pure & Radiant' },
+        hala: { ar: 'هالة', meaning: 'Aura, Halo' },
+        dina: { ar: 'دينا', meaning: 'Devoted, Judged' },
+        mona: { ar: 'منى', meaning: 'Wishes & Desires' },
+        lama: { ar: 'لمى', meaning: 'Graceful Beauty' },
+        rania: { ar: 'رانيا', meaning: 'Gazing, Admiring' },
+        heba: { ar: 'هبة', meaning: 'A Gift' },
+        mahmoud: { ar: 'محمود', meaning: 'Praiseworthy' },
+        faris: { ar: 'فارس', meaning: 'Knight, Horseman' },
+        ziad: { ar: 'زياد', meaning: 'Abundance & Growth' },
+        jamal: { ar: 'جمال', meaning: 'Beauty' },
+        hakeem: { ar: 'حكيم', meaning: 'Wise' },
+        adnan: { ar: 'عدنان', meaning: 'Settler, Resident' },
+        imran: { ar: 'عمران', meaning: 'Prosperity' },
+        lukman: { ar: 'لقمان', meaning: 'The Wise One' },
+        amin: { ar: 'أمين', meaning: 'Trustworthy' },
+        bashir: { ar: 'بشير', meaning: 'Bearer of Glad Tidings' },
+        abdullah: { ar: 'عبد الله', meaning: 'Servant of God' },
+        abdulrahman: { ar: 'عبد الرحمن', meaning: 'Servant of the Merciful' },
+        abdelrahman: { ar: 'عبد الرحمن', meaning: 'Servant of the Merciful' },
+        abdulaziz: { ar: 'عبد العزيز', meaning: 'Servant of the Almighty' },
+        abdulkarim: { ar: 'عبد الكريم', meaning: 'Servant of the Generous' },
+        abdulkareem: { ar: 'عبد الكريم', meaning: 'Servant of the Generous' },
+        sayf: { ar: 'سيف', meaning: 'Sword' },
+        saif: { ar: 'سيف', meaning: 'Sword' },
+        haytham: { ar: 'هيثم', meaning: 'Young Eagle' },
+        ghazal: { ar: 'غزال', meaning: 'Gazelle' },
+        nuha: { ar: 'نهى', meaning: 'Wisdom & Intellect' },
+        dalia: { ar: 'داليا', meaning: 'Grapevine & Flower' },
+        malak: { ar: 'ملاك', meaning: 'Angel' },
+        tala: { ar: 'تالا', meaning: 'Little Palm Tree' },
+        yara: { ar: 'يارا', meaning: 'Beloved, Strength' },
+        alaa: { ar: 'علاء', meaning: 'Exalted Nobility' },
+        waleed: { ar: 'وليد', meaning: 'Newborn' },
+        walid: { ar: 'وليد', meaning: 'Newborn' },
+        anwar: { ar: 'أنور', meaning: 'Luminous & Bright' },
+        najat: { ar: 'نجاة', meaning: 'Salvation, Rescue' },
+        faten: { ar: 'فاتن', meaning: 'Captivating' },
+        dua: { ar: 'دعاء', meaning: 'Supplication' },
+        asiya: { ar: 'آسية', meaning: 'Healer, Consoler' },
+      };
+
+      const NON_ARABIC_WORDS = new Set([
+        'table', 'chair', 'laptop', 'hello', 'world', 'computer', 'phone', 'water', 'apple',
+        'house', 'school', 'window', 'keyboard', 'mouse', 'screen', 'book', 'pencil', 'paper',
+        'car', 'train', 'plane', 'music', 'video', 'photo', 'camera', 'coffee', 'bread', 'test',
+        'qwerty', 'asdf', 'random', 'nothing', 'something', 'website', 'internet', 'design',
+      ]);
+
+      const QUICK_PRESETS = [
+        { en: 'NOOR', ar: 'نور', palette: 'blush-noor', weave: 'through-weave', kashida: 65, arFont: 'Noto Kufi Arabic', enFont: 'Montserrat' },
+        { en: 'TAQWA', ar: 'تقوى', palette: 'mint-taqwa', weave: 'through-weave', kashida: 45, arFont: 'Aref Ruqaa', enFont: 'Bebas Neue' },
+        { en: 'IMAN', ar: 'إيمان', palette: 'sage-olive', weave: 'alternating', kashida: 45, arFont: 'Aref Ruqaa', enFont: 'Bebas Neue' },
+        { en: 'HIDAYAH', ar: 'هداية', palette: 'desert-sand', weave: 'knockout', kashida: 40, arFont: 'Aref Ruqaa', enFont: 'Bebas Neue' },
+        { en: 'Aisha', ar: 'عائشة', palette: 'classic-pearl', weave: 'alternating', kashida: 35, arFont: 'Aref Ruqaa', enFont: 'Plus Jakarta Sans' },
+        { en: 'MARYAM', ar: 'مريم', palette: 'soft-alabaster', weave: 'through-weave', kashida: 45, arFont: 'Aref Ruqaa', enFont: 'Montserrat' },
+        { en: 'AYAT', ar: 'آيات', palette: 'sky-blue', weave: 'alternating', kashida: 35, arFont: 'Aref Ruqaa', enFont: 'Bebas Neue' },
+        { en: 'MANAF', ar: 'مناف', palette: 'midnight-obsidian', weave: 'through-weave', kashida: 55, arFont: 'Noto Kufi Arabic', enFont: 'Montserrat' },
+      ];
+
+      // 99 Names of Allah (authentic, standard listing)
+      const NAMES99 = [
+        { ar: 'الرحمن', en: 'Ar-Rahman', meaning: 'The Most Merciful' },
+        { ar: 'الرحيم', en: 'Ar-Raheem', meaning: 'The Most Compassionate' },
+        { ar: 'الملك', en: 'Al-Malik', meaning: 'The Sovereign King' },
+        { ar: 'القدوس', en: 'Al-Quddus', meaning: 'The Most Holy' },
+        { ar: 'السلام', en: 'As-Salam', meaning: 'The Source of Peace' },
+        { ar: 'المؤمن', en: 'Al-Mu\'min', meaning: 'The Giver of Faith' },
+        { ar: 'المهيمن', en: 'Al-Muhaymin', meaning: 'The Guardian' },
+        { ar: 'العزيز', en: 'Al-Aziz', meaning: 'The Almighty' },
+        { ar: 'الجبار', en: 'Al-Jabbar', meaning: 'The Compeller' },
+        { ar: 'المتكبر', en: 'Al-Mutakabbir', meaning: 'The Majestic' },
+        { ar: 'الخالق', en: 'Al-Khaliq', meaning: 'The Creator' },
+        { ar: 'البارئ', en: 'Al-Bari\'', meaning: 'The Evolver' },
+        { ar: 'المصور', en: 'Al-Musawwir', meaning: 'The Fashioner' },
+        { ar: 'الغفار', en: 'Al-Ghaffar', meaning: 'The All-Forgiving' },
+        { ar: 'القهار', en: 'Al-Qahhar', meaning: 'The Subduer' },
+        { ar: 'الوهاب', en: 'Al-Wahhab', meaning: 'The Bestower' },
+        { ar: 'الرزاق', en: 'Ar-Razzaq', meaning: 'The Provider' },
+        { ar: 'الفتاح', en: 'Al-Fattah', meaning: 'The Opener' },
+        { ar: 'العليم', en: 'Al-Alim', meaning: 'The All-Knowing' },
+        { ar: 'القابض', en: 'Al-Qabid', meaning: 'The Withholder' },
+        { ar: 'الباسط', en: 'Al-Basit', meaning: 'The Expander' },
+        { ar: 'الخافض', en: 'Al-Khafid', meaning: 'The Abaser' },
+        { ar: 'الرافع', en: 'Ar-Rafi\'', meaning: 'The Exalter' },
+        { ar: 'المعز', en: 'Al-Mu\'izz', meaning: 'The Giver of Honor' },
+        { ar: 'المذل', en: 'Al-Mudhill', meaning: 'The Humiliator' },
+        { ar: 'السميع', en: 'As-Sami\'', meaning: 'The All-Hearing' },
+        { ar: 'البصير', en: 'Al-Basir', meaning: 'The All-Seeing' },
+        { ar: 'الحكم', en: 'Al-Hakam', meaning: 'The Judge' },
+        { ar: 'العدل', en: 'Al-Adl', meaning: 'The Utterly Just' },
+        { ar: 'اللطيف', en: 'Al-Latif', meaning: 'The Subtle One' },
+        { ar: 'الخبير', en: 'Al-Khabir', meaning: 'The All-Aware' },
+        { ar: 'الحليم', en: 'Al-Halim', meaning: 'The Forbearing' },
+        { ar: 'العظيم', en: 'Al-Azim', meaning: 'The Magnificent' },
+        { ar: 'الغفور', en: 'Al-Ghafur', meaning: 'The Forgiving' },
+        { ar: 'الشكور', en: 'Ash-Shakur', meaning: 'The Appreciative' },
+        { ar: 'العلي', en: 'Al-Ali', meaning: 'The Most High' },
+        { ar: 'الكبير', en: 'Al-Kabir', meaning: 'The Greatest' },
+        { ar: 'الحفيظ', en: 'Al-Hafiz', meaning: 'The Preserver' },
+        { ar: 'المقيت', en: 'Al-Muqit', meaning: 'The Sustainer' },
+        { ar: 'الحسيب', en: 'Al-Hasib', meaning: 'The Reckoner' },
+        { ar: 'الجليل', en: 'Al-Jalil', meaning: 'The Majestic' },
+        { ar: 'الكريم', en: 'Al-Karim', meaning: 'The Generous' },
+        { ar: 'الرقيب', en: 'Ar-Raqib', meaning: 'The Watchful' },
+        { ar: 'المجيب', en: 'Al-Mujib', meaning: 'The Responsive' },
+        { ar: 'الواسع', en: 'Al-Wasi\'', meaning: 'The All-Encompassing' },
+        { ar: 'الحكيم', en: 'Al-Hakim', meaning: 'The All-Wise' },
+        { ar: 'الودود', en: 'Al-Wadud', meaning: 'The Most Loving' },
+        { ar: 'المجيد', en: 'Al-Majid', meaning: 'The Glorious' },
+        { ar: 'الباعث', en: 'Al-Ba\'ith', meaning: 'The Resurrector' },
+        { ar: 'الشهيد', en: 'Ash-Shahid', meaning: 'The Witness' },
+        { ar: 'الحق', en: 'Al-Haqq', meaning: 'The Absolute Truth' },
+        { ar: 'الوكيل', en: 'Al-Wakil', meaning: 'The Trustee' },
+        { ar: 'القوي', en: 'Al-Qawiyy', meaning: 'The All-Strong' },
+        { ar: 'المتين', en: 'Al-Matin', meaning: 'The Firm' },
+        { ar: 'الولي', en: 'Al-Waliyy', meaning: 'The Protecting Friend' },
+        { ar: 'الحميد', en: 'Al-Hamid', meaning: 'The Praiseworthy' },
+        { ar: 'المحصي', en: 'Al-Muhsi', meaning: 'The Accounter' },
+        { ar: 'المبدئ', en: 'Al-Mubdi\'', meaning: 'The Originator' },
+        { ar: 'المعيد', en: 'Al-Mu\'id', meaning: 'The Restorer' },
+        { ar: 'المحيي', en: 'Al-Muhyi', meaning: 'The Giver of Life' },
+        { ar: 'المميت', en: 'Al-Mumit', meaning: 'The Taker of Life' },
+        { ar: 'الحي', en: 'Al-Hayy', meaning: 'The Ever-Living' },
+        { ar: 'القيوم', en: 'Al-Qayyum', meaning: 'The Self-Sustaining' },
+        { ar: 'الواجد', en: 'Al-Wajid', meaning: 'The Finder' },
+        { ar: 'الماجد', en: 'Al-Majid', meaning: 'The Noble' },
+        { ar: 'الواحد', en: 'Al-Wahid', meaning: 'The One' },
+        { ar: 'الأحد', en: 'Al-Ahad', meaning: 'The Unique' },
+        { ar: 'الصمد', en: 'As-Samad', meaning: 'The Eternal Refuge' },
+        { ar: 'القادر', en: 'Al-Qadir', meaning: 'The All-Able' },
+        { ar: 'المقتدر', en: 'Al-Muqtadir', meaning: 'The All-Powerful' },
+        { ar: 'المقدم', en: 'Al-Muqaddim', meaning: 'The Expediter' },
+        { ar: 'المؤخر', en: 'Al-Mu\'akhkhir', meaning: 'The Delayer' },
+        { ar: 'الأول', en: 'Al-Awwal', meaning: 'The First' },
+        { ar: 'الآخر', en: 'Al-Akhir', meaning: 'The Last' },
+        { ar: 'الظاهر', en: 'Az-Zahir', meaning: 'The Manifest' },
+        { ar: 'الباطن', en: 'Al-Batin', meaning: 'The Hidden' },
+        { ar: 'الوالي', en: 'Al-Wali', meaning: 'The Governor' },
+        { ar: 'المتعالي', en: 'Al-Muta\'ali', meaning: 'The Most Exalted' },
+        { ar: 'البر', en: 'Al-Barr', meaning: 'The Source of Goodness' },
+        { ar: 'التواب', en: 'At-Tawwab', meaning: 'The Acceptor of Repentance' },
+        { ar: 'المنتقم', en: 'Al-Muntaqim', meaning: 'The Avenger' },
+        { ar: 'العفو', en: 'Al-Afuw', meaning: 'The Pardoner' },
+        { ar: 'الرؤوف', en: 'Ar-Ra\'uf', meaning: 'The Most Kind' },
+        { ar: 'مالك الملك', en: 'Malik-ul-Mulk', meaning: 'Master of the Kingdom' },
+        { ar: 'ذو الجلال والإكرام', en: 'Dhul-Jalali wal-Ikram', meaning: 'Lord of Majesty & Honor' },
+        { ar: 'المقسط', en: 'Al-Muqsit', meaning: 'The Equitable' },
+        { ar: 'الجامع', en: 'Al-Jami\'', meaning: 'The Gatherer' },
+        { ar: 'الغني', en: 'Al-Ghani', meaning: 'The Self-Sufficient' },
+        { ar: 'المغني', en: 'Al-Mughni', meaning: 'The Enricher' },
+        { ar: 'المانع', en: 'Al-Mani\'', meaning: 'The Preventer' },
+        { ar: 'الضار', en: 'Ad-Darr', meaning: 'The Distresser' },
+        { ar: 'النافع', en: 'An-Nafi\'', meaning: 'The Benefactor' },
+        { ar: 'النور', en: 'An-Nur', meaning: 'The Light' },
+        { ar: 'الهادي', en: 'Al-Hadi', meaning: 'The Guide' },
+        { ar: 'البديع', en: 'Al-Badi\'', meaning: 'The Incomparable' },
+        { ar: 'الباقي', en: 'Al-Baqi', meaning: 'The Everlasting' },
+        { ar: 'الوارث', en: 'Al-Warith', meaning: 'The Inheritor' },
+        { ar: 'الرشيد', en: 'Ar-Rashid', meaning: 'The Guide to the Right Path' },
+        { ar: 'الصبور', en: 'As-Sabur', meaning: 'The Most Patient' },
+      ];
+
+      // Curated Quranic verses (short, beloved, wallpaper-friendly)
+      const VERSES = [
+        { ar: 'وَقُل رَّبِّ زِدْنِي عِلْمًا', ref: 'Quran 20:114', en: 'My Lord, increase me in knowledge' },
+        { ar: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا', ref: 'Quran 94:5', en: 'Indeed, with hardship comes ease' },
+        { ar: 'إِنَّ مَعَ الْعُسْرِ يُسْرًا', ref: 'Quran 94:6', en: 'Verily, with hardship comes ease' },
+        { ar: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ', ref: 'Quran 13:28', en: 'In the remembrance of God do hearts find peace' },
+        { ar: 'وَتَوَكَّلْ عَلَى اللَّهِ وَكَفَىٰ بِاللَّهِ وَكِيلًا', ref: 'Quran 33:3', en: 'Put your trust in God — He is sufficient as a guardian' },
+        { ar: 'حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ', ref: 'Quran 3:173', en: 'God is sufficient for us, and He is the best guardian' },
+        { ar: 'لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا', ref: 'Quran 9:40', en: 'Do not grieve; God is with us' },
+        { ar: 'وَاصْبِرْ فَإِنَّ اللَّهَ مَعَ الصَّابِرِينَ', ref: 'Quran 8:46', en: 'Be patient, for God is with the patient' },
+        { ar: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً', ref: 'Quran 2:201', en: 'Our Lord, grant us good in this world and good in the Hereafter' },
+        { ar: 'وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ', ref: 'Quran 11:88', en: 'My success comes only from God' },
+        { ar: 'وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ', ref: 'Quran 57:4', en: 'He is with you wherever you are' },
+        { ar: 'وَاللَّهُ خَيْرُ الرَّازِقِينَ', ref: 'Quran 62:11', en: 'God is the best of providers' },
+        { ar: 'إِنَّ اللَّهَ مَعَ الصَّابِرِينَ', ref: 'Quran 2:153', en: 'God is with those who persevere' },
+        { ar: 'وَرَحْمَتِي وَسِعَتْ كُلَّ شَيْءٍ', ref: 'Quran 7:156', en: 'My mercy encompasses all things' },
+      ];
+
+      // Everyday Arabic phrases
+      const PHRASES = [
+        { ar: 'الحمد لله', en: 'Alhamdulillah', meaning: 'All praise is due to God' },
+        { ar: 'ما شاء الله', en: 'Masha Allah', meaning: 'As God has willed' },
+        { ar: 'إن شاء الله', en: 'Insha Allah', meaning: 'If God wills' },
+        { ar: 'سبحان الله', en: 'Subhan Allah', meaning: 'Glory be to God' },
+        { ar: 'الله أكبر', en: 'Allahu Akbar', meaning: 'God is the Greatest' },
+        { ar: 'لا إله إلا الله', en: 'La ilaha illa Allah', meaning: 'There is no god but God' },
+        { ar: 'بسم الله الرحمن الرحيم', en: 'Bismillah', meaning: 'In the name of God, the Most Merciful' },
+        { ar: 'أستغفر الله', en: 'Astaghfirullah', meaning: 'I seek God\'s forgiveness' },
+        { ar: 'جزاك الله خيرا', en: 'Jazak Allahu Khayran', meaning: 'May God reward you with good' },
+        { ar: 'السلام عليكم', en: 'As-Salamu Alaykum', meaning: 'Peace be upon you' },
+        { ar: 'يا رب', en: 'Ya Rabb', meaning: 'O Lord' },
+        { ar: 'تبارك الله', en: 'Tabarak Allah', meaning: 'Blessed is God' },
+      ];
+
+      // 4. Application State
+      const state = {
+        device: 'phone',
+        enText: 'NOOR',
+        arBaseText: 'نور',
+        autoSync: true,
+        pack: 'quick',
+        packKey: 'quick:NOOR',
+        packMeta: null,
+        weave: 'through-weave',
+        kashida: 65,
+        arFont: 'Noto Kufi Arabic',
+        enFont: 'Montserrat',
+        scale: 100,
+        offsetY: 4,
+        paletteId: 'blush-noor',
+        bgColor: '#F7E8DE',
+        enColor: '#F5C76B',
+        arColor: '#9E1919',
+        bgStyle: 'solid',
+        pattern: 'none',
+        showClock: true,
+        exportFormat: 'png',
+      };
+
+      // Single-weight display families (canvas rendering must not fake-bold them)
+      const SINGLE_WEIGHT_FONTS = new Set(['Bebas Neue', 'Katibeh', 'Rakkas', 'Vibes', 'Lalezar', 'Mirza', 'Gulzar']);
+
+      // 5. Kashida (Tatweel ـ) Calligraphic Elongation Engine
+      const NON_LEFT_JOINING = new Set([
+        'ا', 'أ', 'إ', 'آ', 'د', 'ذ', 'ر', 'ز', 'و', 'ؤ', 'ة', 'ى', 'ء',
+      ]);
+
+      function applyKashida(arabicText, percent) {
+        const clean = (arabicText || '').replace(/ـ+/g, '').trim();
+        // Sacred content (99 Names, Quranic verses) is never stretched
+        if (state.pack === 'names99' || state.pack === 'verses') return clean;
+        const count = Math.round((percent / 100) * 9);
+        if (!clean || count <= 0) return clean;
+
+        return clean
+          .split(/\s+/)
+          .map((word) => {
+            const chars = Array.from(word);
+            const validJoints = [];
+            for (let i = 0; i < chars.length - 1; i++) {
+              const curr = chars[i];
+              const next = chars[i + 1];
+              if (/[\u0621-\u064A]/.test(curr) && /[\u0621-\u064A]/.test(next) && !NON_LEFT_JOINING.has(curr)) {
+                validJoints.push(i);
+              }
+            }
+            if (validJoints.length === 0) return word;
+
+            const mainJoint = validJoints[0];
+            const secondJoint = validJoints.length > 1 ? validJoints[validJoints.length - 1] : -1;
+            const mainLen = secondJoint !== -1 ? Math.ceil(count * 0.68) : count;
+            const secondLen = secondJoint !== -1 ? Math.floor(count * 0.32) : 0;
+
+            let result = '';
+            for (let i = 0; i < chars.length; i++) {
+              result += chars[i];
+              if (i === mainJoint && mainLen > 0) result += 'ـ'.repeat(mainLen);
+              else if (i === secondJoint && secondLen > 0) result += 'ـ'.repeat(secondLen);
+            }
+            return result;
+          })
+          .join(' ');
+      }
+
+      // 6. Smart Arabic Name & Word Validator
+      function analyzeInput(rawInput) {
+        const trimmed = (rawInput || '').trim();
+        if (!trimmed) {
+          return {
+            arabic: '',
+            status: 'phonetic',
+            pill: 'Enter a Name',
+            meaning: 'Type any English or Arabic name',
+          };
+        }
+
+        // Direct Arabic script check
+        if (/[\u0600-\u06FF]/.test(trimmed)) {
+          const base = trimmed.replace(/ـ+/g, '');
+          const hit = Object.values(ARABIC_DICT).find((item) => item.ar === base);
+          return {
+            arabic: base,
+            status: 'verified',
+            pill: hit ? `Verified Arabic Name • ${hit.meaning.split(',')[0]}` : 'Direct Arabic Script',
+            meaning: hit ? hit.meaning : 'Custom Arabic calligraphy text',
+          };
+        }
+
+        const cleanEn = trimmed.toLowerCase().replace(/[^a-z\s'-]/g, '').trim();
+        const firstWord = cleanEn.split(/\s+/)[0];
+
+        if (ARABIC_DICT[cleanEn]) {
+          const entry = ARABIC_DICT[cleanEn];
+          return {
+            arabic: entry.ar,
+            status: 'verified',
+            pill: `Verified Arabic Name • ${entry.meaning.split(',')[0]}`,
+            meaning: entry.meaning,
+          };
+        }
+
+        if (ARABIC_DICT[firstWord] && cleanEn.split(/\s+/).length === 1) {
+          const entry = ARABIC_DICT[firstWord];
+          return {
+            arabic: entry.ar,
+            status: 'verified',
+            pill: `Verified Arabic Name • ${entry.meaning.split(',')[0]}`,
+            meaning: entry.meaning,
+          };
+        }
+
+        const phoneticAr = transliteratePhonetic(cleanEn);
+        const looksNonArabic =
+          NON_ARABIC_WORDS.has(firstWord) ||
+          /(.)\1\1/.test(cleanEn) ||
+          /^[^aeiouy]{4,}$/i.test(firstWord);
+
+        if (looksNonArabic) {
+          return {
+            arabic: phoneticAr,
+            status: 'warning',
+            pill: 'Non-Arabic word — phonetic script preview',
+            meaning: 'Not in Arabic name dictionary • Edit Arabic field directly if needed',
+          };
+        }
+
+        return {
+          arabic: phoneticAr,
+          status: 'phonetic',
+          pill: 'Phonetic Name Script',
+          meaning: 'Phonetic Arabic transliteration • Editable below',
+        };
+      }
+
+      function transliteratePhonetic(text) {
+        return text
+          .split(/\s+/)
+          .map((word) => {
+            if (!word) return '';
+            if (ARABIC_DICT[word]) return ARABIC_DICT[word].ar;
+            let res = '';
+            let i = 0;
+            if (word.startsWith('aa')) {
+              res += 'آ';
+              i = 2;
+            } else if ('aei'.includes(word[0])) {
+              res += 'إ';
+              i = 1;
+            } else if ('ou'.includes(word[0])) {
+              res += 'أو';
+              i = 1;
+            }
+
+            const digraphs = {
+              sh: 'ش', ch: 'تش', th: 'ث', kh: 'خ', gh: 'غ', dh: 'ذ', ph: 'ف',
+              ee: 'ي', oo: 'و', ou: 'و', ai: 'اي', ay: 'اي', ah: 'ة',
+            };
+            const singles = {
+              b: 'ب', c: 'ك', d: 'د', f: 'ف', g: 'ج', h: 'ه', j: 'ج', k: 'ك',
+              l: 'ل', m: 'م', n: 'ن', p: 'ب', q: 'ق', r: 'ر', s: 'س', t: 'ت',
+              v: 'ف', w: 'و', x: 'كس', y: 'ي', z: 'ز', a: 'ا', e: '', i: 'ي', o: 'و', u: 'و',
+            };
+
+            while (i < word.length) {
+              if (i > 0 && word[i] === word[i - 1] && !'eo'.includes(word[i])) {
+                i += 1;
+                continue;
+              }
+              const pair = word.slice(i, i + 2);
+              if (digraphs[pair]) {
+                res += pair === 'ah' && i + 2 === word.length ? 'ة' : digraphs[pair];
+                i += 2;
+                continue;
+              }
+              const ch = word[i];
+              if (ch === 'a' && i === word.length - 1) res += 'ا';
+              else if (singles[ch] !== undefined) res += singles[ch];
+              i += 1;
+            }
+            return res || word;
+          })
+          .join(' ');
+      }
+
+      // 7. High-DPI Canvas Rendering Engine (3-Layer Z-Depth Compositing)
+      function hexToRgb(hex) {
+        const clean = (hex || '#ffffff').replace('#', '');
+        const num = parseInt(clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean, 16) || 0;
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+      }
+
+      function rgbToHex(r, g, b) {
+        return '#' + [r, g, b]
+          .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+          .join('')
+          .toUpperCase();
+      }
+
+      function shadeHex(hex, amt) {
+        const { r, g, b } = hexToRgb(hex);
+        const t = amt < 0 ? 0 : 255;
+        const p = Math.abs(amt);
+        return rgbToHex((t - r) * p + r, (t - g) * p + g, (t - b) * p + b);
+      }
+
+      function drawBackdrop(ctx, W, H) {
+        if (state.bgStyle === 'radial') {
+          const g = ctx.createRadialGradient(W * 0.5, H * 0.3, Math.min(W, H) * 0.08, W * 0.5, H * 0.55, Math.max(W, H) * 0.8);
+          g.addColorStop(0, shadeHex(state.bgColor, 0.18));
+          g.addColorStop(1, shadeHex(state.bgColor, -0.12));
+          ctx.fillStyle = g;
+        } else if (state.bgStyle === 'linear') {
+          const g = ctx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, shadeHex(state.bgColor, 0.14));
+          g.addColorStop(0.55, state.bgColor);
+          g.addColorStop(1, shadeHex(state.bgColor, -0.16));
+          ctx.fillStyle = g;
+        } else {
+          ctx.fillStyle = state.bgColor;
+        }
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      function drawIslamicPattern(ctx, W, H, bgLum) {
+        const tile = Math.max(80, Math.round(Math.min(W, H) * 0.13));
+        const half = tile / 2;
+        const r = half * 0.42;
+        ctx.save();
+        ctx.strokeStyle = bgLum > 0.55 ? 'rgba(15, 23, 42, 0.045)' : 'rgba(255, 255, 255, 0.065)';
+        ctx.lineWidth = Math.max(1.5, W * 0.0016);
+
+        for (let y = -tile; y < H + tile; y += tile) {
+          for (let x = -tile; x < W + tile; x += tile) {
+            const cx = x + half;
+            const cy = y + half;
+
+            ctx.strokeRect(cx - r, cy - r, r * 2, r * 2);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(Math.PI / 4);
+            ctx.strokeRect(-r, -r, r * 2, r * 2);
+            ctx.restore();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, half * 0.82, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawStarPattern(ctx, W, H, bgLum) {
+        const tile = Math.max(90, Math.round(Math.min(W, H) * 0.17));
+        ctx.save();
+        ctx.strokeStyle = bgLum > 0.55 ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.07)';
+        ctx.fillStyle = bgLum > 0.55 ? 'rgba(15, 23, 42, 0.035)' : 'rgba(255, 255, 255, 0.05)';
+        ctx.lineWidth = Math.max(1.2, W * 0.0012);
+
+        for (let y = -tile; y < H + tile; y += tile) {
+          for (let x = -tile; x < W + tile; x += tile) {
+            const cx = x + tile / 2 + (Math.abs(Math.floor(y / tile)) % 2 === 1 ? tile / 2 : 0);
+            const cy = y + tile / 2;
+            const r = tile * 0.16;
+
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - r);
+            ctx.lineTo(cx + r * 0.08, cy - r * 0.08);
+            ctx.lineTo(cx + r, cy);
+            ctx.lineTo(cx + r * 0.08, cy + r * 0.08);
+            ctx.lineTo(cx, cy + r);
+            ctx.lineTo(cx - r * 0.08, cy + r * 0.08);
+            ctx.lineTo(cx - r, cy);
+            ctx.lineTo(cx - r * 0.08, cy - r * 0.08);
+            ctx.closePath();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 0.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Live clock + approximate Hijri (Umm al-Qura-style) date
+      const HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+
+      function toArabicIndic(str) {
+        return str.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+      }
+
+      function gregorianToHijri(date) {
+        const localDay = Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / 86400000) + 2440588;
+        let L = localDay - 1948440 + 10632;
+        const n = Math.floor((L - 1) / 10631);
+        L = L - 10631 * n + 354;
+        const j = Math.floor((10985 - L) / 5316) * Math.floor((50 * L) / 17719) + Math.floor(L / 5670) * Math.floor((43 * L) / 15238);
+        L = L - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) - Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
+        const month = Math.floor((24 * L) / 709);
+        const day = L - Math.floor((709 * month) / 24);
+        const year = 30 * n + j - 30;
+        return { day: day, month: month - 1, year: year };
+      }
+
+      function drawLockscreenClock(ctx, W, H, bgLum) {
+        if (state.device === 'square') return;
+        const now = new Date();
+        const isLandscape = W > H;
+        const topY = isLandscape ? H * 0.19 : H * 0.165;
+        const dateSize = Math.round(Math.min(W, H) * 0.028);
+        const timeSize = Math.round(Math.min(W, H) * 0.145);
+
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        let h = now.getHours();
+        const m = now.getMinutes();
+        h = h % 12;
+        if (h === 0) h = 12;
+        const timeStr = `${h}:${String(m).padStart(2, '0')}`;
+
+        const hij = gregorianToHijri(now);
+        const dateStr = `${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]} • ${toArabicIndic(String(hij.day))} ${HIJRI_MONTHS[hij.month]} ${toArabicIndic(String(hij.year))} هـ`;
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = bgLum > 0.58 ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.9)';
+
+        ctx.font = `600 ${dateSize}px "Plus Jakarta Sans", -apple-system, sans-serif`;
+        ctx.fillText(dateStr, W / 2, topY - timeSize * 0.68);
+
+        ctx.font = `800 ${timeSize}px "Plus Jakarta Sans", -apple-system, sans-serif`;
+        ctx.fillText(timeStr, W / 2, topY);
+        ctx.restore();
+      }
+
+      /**
+       * Renders the bilingual wallpaper onto any HTML5 Canvas at exact logical dimensions (W x H)
+       * with high-DPI supersampling and anti-aliased clipping paths.
+       */
+      function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includeClock) {
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const pixelW = Math.max(1, Math.round(logicalW * renderScale));
+        const pixelH = Math.max(1, Math.round(logicalH * renderScale));
+
+        if (canvas.width !== pixelW || canvas.height !== pixelH) {
+          canvas.width = pixelW;
+          canvas.height = pixelH;
+        }
+
+        ctx.save();
+        ctx.scale(renderScale, renderScale);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        const W = logicalW;
+        const H = logicalH;
+
+        // 1. Backdrop (solid / radial / linear)
+        drawBackdrop(ctx, W, H);
+
+        const rgb = hexToRgb(state.bgColor);
+        const bgLum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+
+        // 2. Optional Geometric / Starfield Pattern
+        if (state.pattern === 'geometric') {
+          drawIslamicPattern(ctx, W, H, bgLum);
+        } else if (state.pattern === 'stars') {
+          drawStarPattern(ctx, W, H, bgLum);
+        }
+
+        const enStr = (state.enText || '').trim();
+        const arStr = applyKashida(state.arBaseText, state.kashida);
+
+        if (enStr || arStr) {
+          const isLandscape = W > H;
+          const scaleMult = state.scale / 100;
+          const maxSpanW = isLandscape ? W * 0.66 : W * 0.80;
+
+          const cx = W / 2;
+          const cy = state.device === 'phone' ? H * 0.53 : H * 0.50;
+          const arCy = cy + (H * (state.offsetY / 100));
+
+          // Measure & fit English typography
+          let enSize = Math.round((isLandscape ? H * 0.22 : W * 0.21) * scaleMult);
+          const enWeight = SINGLE_WEIGHT_FONTS.has(state.enFont) ? '400' : (state.enFont === 'Playfair Display' ? '900' : '800');
+          const letterSpacing = state.enFont === 'Montserrat' ? enSize * 0.035 : enSize * 0.015;
+
+          const measureEnLetters = (fontSize, spacing) => {
+            ctx.font = `${enWeight} ${fontSize}px "${state.enFont}", sans-serif`;
+            const chars = Array.from(enStr);
+            const widths = chars.map((ch) => ctx.measureText(ch).width);
+            const totalW = widths.reduce((sum, w) => sum + w, 0) + Math.max(0, chars.length - 1) * spacing;
+            return { chars, widths, totalW };
+          };
+
+          let enMetrics = { chars: [], widths: [], totalW: 0 };
+          if (enStr) {
+            enMetrics = measureEnLetters(enSize, letterSpacing);
+            if (enMetrics.totalW > maxSpanW) {
+              const ratio = maxSpanW / enMetrics.totalW;
+              enSize = Math.max(14, Math.floor(enSize * ratio));
+              enMetrics = measureEnLetters(enSize, letterSpacing * ratio);
+            }
+          }
+
+          // Measure & fit Arabic calligraphy
+          const arWeight = SINGLE_WEIGHT_FONTS.has(state.arFont) ? '400' : '700';
+          let arSize = Math.round(enSize * 1.24);
+          let arWidth = 0;
+          if (arStr) {
+            ctx.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
+            arWidth = ctx.measureText(arStr).width;
+            const maxArW = maxSpanW * 1.12;
+            if (arWidth > maxArW) {
+              arSize = Math.max(16, Math.floor(arSize * (maxArW / arWidth)));
+              ctx.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
+              arWidth = ctx.measureText(arStr).width;
+            }
+          }
+
+          const actualSpacing = enMetrics.chars.length > 1
+            ? (enMetrics.totalW - enMetrics.widths.reduce((a, b) => a + b, 0)) / (enMetrics.chars.length - 1)
+            : 0;
+
+          // Compute bounding boxes for every individual English letter
+          const letterBoxes = [];
+          if (enMetrics.chars.length > 0) {
+            let cursorX = cx - enMetrics.totalW / 2;
+            enMetrics.chars.forEach((ch, idx) => {
+              const w = enMetrics.widths[idx];
+              letterBoxes.push({
+                char: ch,
+                x: cursorX,
+                centerX: cursorX + w / 2,
+                width: w,
+                height: enSize,
+              });
+              cursorX += w + actualSpacing;
+            });
+          }
+
+          const drawEnglishAll = () => {
+            if (!letterBoxes.length) return;
+            ctx.save();
+            ctx.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
+            ctx.fillStyle = state.enColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (const box of letterBoxes) {
+              ctx.fillText(box.char, box.centerX, cy);
+            }
+            ctx.restore();
+          };
+
+          const drawEnglishSubset = (predicate) => {
+            if (!letterBoxes.length) return;
+            ctx.save();
+            ctx.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
+            ctx.fillStyle = state.enColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            letterBoxes.forEach((box, idx) => {
+              if (predicate(idx, box)) {
+                ctx.fillText(box.char, box.centerX, cy);
+              }
+            });
+            ctx.restore();
+          };
+
+          const drawArabic = (withKnockoutHalo) => {
+            if (!arStr) return;
+            ctx.save();
+            ctx.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.direction = 'rtl';
+
+            if (withKnockoutHalo) {
+              ctx.lineJoin = 'round';
+              ctx.miterLimit = 2;
+              ctx.strokeStyle = state.bgColor;
+              ctx.lineWidth = Math.max(4, Math.round(arSize * 0.08));
+              ctx.strokeText(arStr, cx, arCy);
+            }
+
+            ctx.fillStyle = state.arColor;
+            ctx.fillText(arStr, cx, arCy);
+            ctx.restore();
+          };
+
+          // 3-Layer Z-Depth Weaving Compositor
+          if (state.weave === 'arabic-front') {
+            drawEnglishAll();
+            drawArabic(false);
+          } else if (state.weave === 'knockout') {
+            drawEnglishAll();
+            drawArabic(true);
+          } else if (state.weave === 'alternating') {
+            // Even letters behind Arabic, Odd letters in front of Arabic
+            drawEnglishSubset((idx) => idx % 2 === 1);
+            drawArabic(false);
+            drawEnglishSubset((idx) => idx % 2 === 0);
+          } else {
+            // Signature 'through-weave' 3-Layer Interlace:
+            // Layer 1 (Back): Full Arabic calligraphy
+            drawArabic(false);
+
+            // Layer 2 (Middle): All English letters
+            drawEnglishAll();
+
+            // Layer 3 (Front): Selective anti-aliased clipping paths re-drawing:
+            //   a) The central horizontal Kashida bar passing THROUGH the mid-section of letters
+            //      (over the left half of letters like 'O', while the right half stays on top!)
+            //   b) All upper & lower Arabic diacritic dots (ن، ت، ق، ي) cleanly in front
+            //   c) Alternating vertical woven bands
+            if (enStr && arStr) {
+              const spanW = Math.max(enMetrics.totalW, arWidth, W * 0.25) * 1.18;
+              const startX = cx - spanW / 2;
+
+              ctx.save();
+              ctx.beginPath();
+
+              // Upper diacritic zone (above English cap-height)
+              ctx.rect(startX, arCy - arSize * 1.15, spanW, arSize * 0.72);
+
+              // Lower diacritic & descender zone (below English baseline)
+              ctx.rect(startX, arCy + enSize * 0.34, spanW, arSize * 0.85);
+
+              // Through-letter central Kashida ribbon: weaves over the left side of each
+              // English letter and dips behind the right side so letters split naturally
+              const ribbonY = arCy - enSize * 0.06;
+              const ribbonH = enSize * 0.27;
+              if (letterBoxes.length > 0) {
+                letterBoxes.forEach((box, idx) => {
+                  if (idx === 0) {
+                    // Full bar across first letter
+                    ctx.rect(startX, ribbonY, box.x + box.width - startX, ribbonH);
+                  } else if (idx % 2 === 1) {
+                    // Passes IN FRONT of left 56% of letter (e.g., left curve of 'O')
+                    ctx.rect(box.x - actualSpacing, ribbonY, actualSpacing + box.width * 0.56, ribbonH);
+                  } else {
+                    // Passes behind left side, emerges over right 52% of letter
+                    ctx.rect(box.x + box.width * 0.48, ribbonY, box.width * 0.52 + actualSpacing, ribbonH);
+                  }
+                });
+                const lastBox = letterBoxes[letterBoxes.length - 1];
+                ctx.rect(lastBox.x + lastBox.width, ribbonY, startX + spanW - (lastBox.x + lastBox.width), ribbonH);
+              } else {
+                ctx.rect(startX, ribbonY, spanW, ribbonH);
+              }
+
+              ctx.clip();
+              drawArabic(false);
+              ctx.restore();
+            }
+          }
+        }
+
+        // 4. Optional Lockscreen Clock Guide (Preview Only)
+        if (includeClock) {
+          drawLockscreenClock(ctx, W, H, bgLum);
+        }
+
+        ctx.restore();
+      }
+
+      // 8. Responsive Sizing & Live Preview Controller
+      const previewCanvas = document.getElementById('previewCanvas');
+      const fullscreenCanvas = document.getElementById('fullscreenCanvas');
+
+      function computePreviewDisplaySize() {
+        const spec = DEVICES[state.device];
+        const aspect = spec.width / spec.height;
+        const isDesktop = window.innerWidth >= 960;
+
+        const maxW = isDesktop
+          ? Math.min(520, window.innerWidth - 520)
+          : Math.min(360, window.innerWidth - 56);
+        const maxH = isDesktop
+          ? Math.max(380, window.innerHeight - 230)
+          : Math.max(320, Math.min(440, window.innerHeight * 0.48));
+
+        let dispW = maxW;
+        let dispH = dispW / aspect;
+
+        if (dispH > maxH) {
+          dispH = maxH;
+          dispW = dispH * aspect;
+        }
+
+        return {
+          width: Math.max(160, Math.round(dispW)),
+          height: Math.max(160, Math.round(dispH)),
+        };
+      }
+
+      function renderLivePreview() {
+        try {
+          const { width, height } = computePreviewDisplaySize();
+          const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 2));
+
+          previewCanvas.style.width = `${width}px`;
+          previewCanvas.style.height = `${height}px`;
+          renderWallpaperToCanvas(previewCanvas, width, height, dpr, state.showClock);
+
+          const modal = document.getElementById('fullscreenModal');
+          if (modal && modal.classList.contains('open')) {
+            renderFullscreenPreview();
+          }
+        } catch (err) {
+          console.error('Preview render error:', err);
+        }
+      }
+
+      function renderFullscreenPreview() {
+        try {
+          const spec = DEVICES[state.device];
+          const aspect = spec.width / spec.height;
+          const maxW = Math.min(920, window.innerWidth - 48);
+          const maxH = Math.max(280, window.innerHeight - 140);
+
+          let dispW = maxW;
+          let dispH = dispW / aspect;
+          if (dispH > maxH) {
+            dispH = maxH;
+            dispW = dispH * aspect;
+          }
+
+          dispW = Math.max(200, Math.round(dispW));
+          dispH = Math.max(200, Math.round(dispH));
+          const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 2));
+
+          fullscreenCanvas.style.width = `${dispW}px`;
+          fullscreenCanvas.style.height = `${dispH}px`;
+          renderWallpaperToCanvas(fullscreenCanvas, dispW, dispH, dpr, state.showClock);
+        } catch (err) {
+          console.error('Fullscreen render error:', err);
+        }
+      }
+
+      // 9. Native-Resolution Download Exporter (PNG / JPG / WebP)
+      function exportWallpaper() {
+        try {
+          const spec = DEVICES[state.device];
+          const fmt = state.exportFormat;
+          const exportCanvas = document.createElement('canvas');
+          // Render at exact native resolution (e.g. 1290x2796 or 3840x2160) with zero clock overlay
+          renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
+
+          const slug = (state.enText || 'khatt-wallpaper')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-') || 'khatt-wallpaper';
+          const filename = `${slug}-${spec.id}-${spec.width}x${spec.height}.${fmt}`;
+          const mime = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
+          const quality = fmt === 'jpg' ? 0.92 : undefined;
+
+          if (exportCanvas.toBlob) {
+            exportCanvas.toBlob((blob) => {
+              if (!blob) {
+                triggerDataUrlDownload(exportCanvas, filename, fmt);
+                return;
+              }
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = filename;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              setTimeout(() => URL.revokeObjectURL(url), 1500);
+              showToast(`Downloaded ${filename}`);
+            }, mime, quality);
+          } else {
+            triggerDataUrlDownload(exportCanvas, filename, fmt);
+          }
+        } catch (err) {
+          console.error('Export error:', err);
+          showToast('Export failed — please try again');
+        }
+      }
+
+      function triggerDataUrlDownload(canvas, filename, fmt) {
+        const type = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
+        const dataUrl = canvas.toDataURL(type, fmt === 'jpg' ? 0.92 : undefined);
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast(`Downloaded ${filename}`);
+      }
+
+      function showToast(text) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(window.__khattToastTimer);
+        window.__khattToastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      // 10. Shareable Design Links (URL hash encoding)
+      function base64Encode(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        bytes.forEach((b) => { bin += String.fromCharCode(b); });
+        return btoa(bin);
+      }
+
+      function base64Decode(b64) {
+        const bin = atob(b64);
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      }
+
+      function currentSnapshot() {
+        return {
+          v: 2,
+          en: state.enText,
+          ar: state.arBaseText,
+          d: state.device,
+          p: state.paletteId,
+          bg: state.bgColor,
+          ec: state.enColor,
+          ac: state.arColor,
+          bs: state.bgStyle,
+          pat: state.pattern,
+          w: state.weave,
+          k: state.kashida,
+          af: state.arFont,
+          ef: state.enFont,
+          sc: state.scale,
+          o: state.offsetY,
+          pk: state.pack,
+          m: state.packMeta ? state.packMeta.meaning : null,
+          label: state.packMeta ? state.packMeta.label : null,
+        };
+      }
+
+      function shareHash() {
+        return '#k=' + base64Encode(JSON.stringify(currentSnapshot()));
+      }
+
+      function shareUrl() {
+        const origin = location.origin && location.origin !== 'null' ? location.origin : '';
+        return origin + location.pathname + location.search + shareHash();
+      }
+
+      function applySnapshot(s) {
+        state.enText = s.en !== undefined ? s.en : state.enText;
+        state.arBaseText = s.ar || '';
+        state.weave = s.w || 'through-weave';
+        state.kashida = typeof s.k === 'number' ? s.k : 65;
+        state.arFont = s.af || 'Noto Kufi Arabic';
+        state.enFont = s.ef || 'Montserrat';
+        state.scale = s.sc || 100;
+        state.offsetY = typeof s.o === 'number' ? s.o : 4;
+        state.pack = s.pk || 'custom';
+        state.packKey = null;
+        state.packMeta = (s.m || s.label) ? { label: s.label || 'Shared Design', meaning: s.m || '', status: 'verified' } : null;
+
+        document.getElementById('enInput').value = state.enText;
+        document.getElementById('arInput').value = state.arBaseText;
+        document.getElementById('kashidaSlider').value = state.kashida;
+        document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
+        document.getElementById('scaleSlider').value = state.scale;
+        document.getElementById('scaleVal').textContent = `${state.scale}%`;
+        document.getElementById('offsetSlider').value = state.offsetY;
+        document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
+        document.getElementById('arFontSelect').value = state.arFont;
+        document.getElementById('enFontSelect').value = state.enFont;
+
+        document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.weave === state.weave);
+        });
+        document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
+
+        const locked = state.pack === 'names99' || state.pack === 'verses';
+        setKashidaLock(locked);
+
+        if (PALETTES.some((p) => p.id === s.p)) {
+          applyPalette(s.p);
+        } else {
+          state.paletteId = 'custom';
+          state.bgColor = s.bg || state.bgColor;
+          state.enColor = s.ec || state.enColor;
+          state.arColor = s.ac || state.arColor;
+          document.getElementById('paletteTitle').textContent = 'Custom Palette';
+          document.getElementById('bgColorPicker').value = state.bgColor;
+          document.getElementById('enColorPicker').value = state.enColor;
+          document.getElementById('arColorPicker').value = state.arColor;
+          document.getElementById('bgHexText').textContent = state.bgColor;
+          document.getElementById('enHexText').textContent = state.enColor;
+          document.getElementById('arHexText').textContent = state.arColor;
+          document.querySelectorAll('.palette-swatch-btn').forEach((btn) => btn.classList.remove('active'));
+        }
+
+        if (s.pat) state.pattern = s.pat;
+        document.getElementById('patternSelect').value = state.pattern;
+        if (s.bs) state.bgStyle = s.bs;
+        document.getElementById('bgStyleSelect').value = state.bgStyle;
+
+        if (s.d) applyDevice(s.d);
+
+        syncPackGridActive();
+        updateValidationUI();
+        renderLivePreview();
+      }
+
+      function restoreFromHash() {
+        try {
+          const m = location.hash.match(/^#k=(.+)$/);
+          if (!m) return false;
+          const s = JSON.parse(base64Decode(m[1]));
+          if (s && s.v === 2) {
+            applySnapshot(s);
+            showToast('Design loaded from link ✨');
+            return true;
+          }
+          return false;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      async function copyShareLink() {
+        const url = shareUrl();
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast('Link copied — paste it anywhere');
+        } catch (e) {
+          legacyCopyText(url);
+        }
+      }
+
+      function legacyCopyText(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Link copied — paste it anywhere');
+        } catch (err) {
+          showToast('Copy needs a hosted page (HTTPS) — download & share the PNG instead');
+        }
+      }
+
+      async function nativeShare() {
+        const url = shareUrl();
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title: 'Khatt Studio wallpaper',
+              text: 'A bilingual Arabic–English calligraphy wallpaper I made in Khatt Studio ✨',
+              url: url,
+            });
+          } catch (e) {
+            copyShareLink();
+          }
+        } else {
+          copyShareLink();
+        }
+      }
+
+      // 11. My Designs — local gallery with restore
+      const GALLERY_KEY = 'khatt-studio-designs-v2';
+
+      function loadGallery() {
+        try {
+          const raw = localStorage.getItem(GALLERY_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function persistGallery(list) {
+        try {
+          localStorage.setItem(GALLERY_KEY, JSON.stringify(list.slice(0, 12)));
+        } catch (e) {
+          showToast('Storage full — delete an old design first');
+        }
+      }
+
+      function refreshGallery() {
+        const grid = document.getElementById('galleryGrid');
+        if (!grid) return;
+        const list = loadGallery();
+        grid.innerHTML = '';
+        if (!list.length) {
+          grid.innerHTML = '<span class="gallery-empty">Nothing saved yet — press “Save Design” to build your collection. Stored locally on this device.</span>';
+          return;
+        }
+        list.forEach((item, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'gallery-item';
+          const img = document.createElement('img');
+          img.src = item.thumb;
+          img.alt = item.name;
+          img.title = item.name + ' — click to load';
+          img.addEventListener('click', () => {
+            try {
+              applySnapshot(item.state);
+              showToast('Design loaded');
+            } catch (e) {
+              showToast('Could not load design');
+            }
+          });
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'gallery-del';
+          del.textContent = '×';
+          del.title = 'Delete';
+          del.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const l2 = loadGallery();
+            l2.splice(idx, 1);
+            persistGallery(l2);
+            refreshGallery();
+          });
+          wrap.appendChild(img);
+          wrap.appendChild(del);
+          grid.appendChild(wrap);
+        });
+      }
+
+      function saveToGallery() {
+        try {
+          const spec = DEVICES[state.device];
+          const thumb = document.createElement('canvas');
+          const tw = Math.max(90, Math.round(spec.width / 14));
+          const th = Math.max(60, Math.round(tw * (spec.height / spec.width)));
+          renderWallpaperToCanvas(thumb, tw, th, 1, false);
+          const item = {
+            name: (state.enText || state.arBaseText || 'design').slice(0, 24),
+            thumb: thumb.toDataURL('image/png'),
+            state: currentSnapshot(),
+            ts: Date.now(),
+          };
+          const list = loadGallery();
+          list.unshift(item);
+          persistGallery(list);
+          refreshGallery();
+          showToast('Saved to My Designs');
+        } catch (e) {
+          showToast('Could not save design');
+        }
+      }
+
+      // 12. UI Synchronization Helpers
+      function updateDownloadLabels() {
+        const spec = DEVICES[state.device];
+        const fmt = state.exportFormat.toUpperCase();
+        document.getElementById('downloadStageLabel').textContent = `Download ${fmt} (${spec.width}×${spec.height})`;
+        document.getElementById('modalDownloadBtn').textContent = `Download ${fmt}`;
+      }
+
+      function setKashidaLock(locked) {
+        const slider = document.getElementById('kashidaSlider');
+        const note = document.getElementById('kashidaLockNote');
+        slider.disabled = locked;
+        if (note) note.style.display = locked ? 'block' : 'none';
+      }
+
+      function updateValidationUI() {
+        const pill = document.getElementById('statusPill');
+        const meaningEl = document.getElementById('meaningText');
+        const kashidaEl = document.getElementById('kashidaPreview');
+        const curated = state.autoSync && state.packMeta && ['names99', 'verses', 'phrases', 'shared'].includes(state.pack);
+
+        if (curated) {
+          pill.textContent = state.packMeta.label;
+          pill.className = 'status-pill ' + (state.pack === 'verses' ? 'status-phonetic' : 'status-verified');
+          meaningEl.textContent = state.packMeta.meaning;
+        } else {
+          const analysis = analyzeInput(state.enText);
+          if (state.autoSync) {
+            state.arBaseText = analysis.arabic;
+            document.getElementById('arInput').value = analysis.arabic;
+          }
+          pill.textContent = state.autoSync ? analysis.pill : 'Custom Arabic Script';
+          pill.className = 'status-pill ' + (
+            !state.autoSync
+              ? 'status-phonetic'
+              : analysis.status === 'verified'
+                ? 'status-verified'
+                : analysis.status === 'warning'
+                  ? 'status-warning'
+                  : 'status-phonetic'
+          );
+          meaningEl.textContent = analysis.meaning;
+        }
+        kashidaEl.textContent = applyKashida(state.arBaseText, state.kashida) || '—';
+      }
+
+      function applyPalette(paletteId) {
+        const p = PALETTES.find((item) => item.id === paletteId);
+        if (!p) return;
+        state.paletteId = p.id;
+        state.bgColor = p.bg;
+        state.enColor = p.en;
+        state.arColor = p.ar;
+        state.pattern = p.pattern ? 'geometric' : 'none';
+
+        document.getElementById('paletteTitle').textContent = p.name;
+        document.getElementById('bgColorPicker').value = p.bg;
+        document.getElementById('enColorPicker').value = p.en;
+        document.getElementById('arColorPicker').value = p.ar;
+        document.getElementById('bgHexText').textContent = p.bg;
+        document.getElementById('enHexText').textContent = p.en;
+        document.getElementById('arHexText').textContent = p.ar;
+        document.getElementById('patternSelect').value = state.pattern;
+
+        document.querySelectorAll('.palette-swatch-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.palette === p.id);
+        });
+
+        renderLivePreview();
+      }
+
+      function applyDevice(deviceId) {
+        const spec = DEVICES[deviceId];
+        if (!spec) return;
+        state.device = deviceId;
+
+        document.querySelectorAll('#deviceGrid .choice-card').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.device === deviceId);
+        });
+
+        document.getElementById('resBadge').textContent = `${spec.width}×${spec.height}`;
+        document.getElementById('stageDeviceLabel').textContent = `${spec.label} • ${spec.width}×${spec.height} px`;
+        document.getElementById('modalDeviceTitle').textContent = `Fullscreen HD Preview • ${spec.width}×${spec.height} px`;
+
+        const bezel = document.getElementById('deviceBezel');
+        const screen = document.getElementById('deviceScreen');
+        const notch = document.getElementById('deviceNotch');
+        bezel.style.borderRadius = spec.bezelRadius;
+        screen.style.borderRadius = spec.screenRadius;
+        notch.style.display = spec.notch ? 'flex' : 'none';
+
+        updateDownloadLabels();
+        renderLivePreview();
+      }
+
+      function applyPreset(preset) {
+        state.enText = preset.en;
+        state.arBaseText = preset.ar;
+        state.autoSync = true;
+        state.pack = 'quick';
+        state.packKey = 'quick:' + preset.en;
+        state.packMeta = null;
+        state.weave = preset.weave;
+        state.kashida = preset.kashida;
+        state.arFont = preset.arFont;
+        state.enFont = preset.enFont;
+
+        document.getElementById('enInput').value = preset.en;
+        document.getElementById('arInput').value = preset.ar;
+        document.getElementById('kashidaSlider').value = preset.kashida;
+        document.getElementById('kashidaVal').textContent = `${preset.kashida}%`;
+        document.getElementById('arFontSelect').value = preset.arFont;
+        document.getElementById('enFontSelect').value = preset.enFont;
+        setKashidaLock(false);
+
+        document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.weave === preset.weave);
+        });
+
+        document.querySelectorAll('.preset-pill').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.preset === preset.en);
+        });
+
+        syncPackGridActive();
+        updateValidationUI();
+        applyPalette(preset.palette);
+        preloadCanvasFonts().then(renderLivePreview);
+      }
+
+      function applyPackItem(pack, item, num) {
+        state.pack = pack;
+        state.packKey = pack === 'names99' ? ('names99:' + num) : pack === 'verses' ? ('verses:' + item.ref) : ('phrases:' + item.en);
+        state.autoSync = true;
+        state.enText = pack === 'verses' ? '' : item.en;
+        state.arBaseText = item.ar;
+        if (pack === 'names99' || pack === 'verses') state.kashida = 0;
+
+        state.packMeta = pack === 'verses'
+          ? { label: 'Quran ' + item.ref.replace('Quran ', ''), meaning: item.en, status: 'verified' }
+          : pack === 'names99'
+            ? { label: `99 Names • #${num} ${item.en}`, meaning: item.meaning, status: 'verified' }
+            : { label: `Phrase • ${item.en}`, meaning: item.meaning, status: 'verified' };
+
+        if (pack === 'verses') state.arFont = 'Amiri';
+        else if (pack === 'names99') state.arFont = 'Aref Ruqaa';
+        else state.arFont = 'Aref Ruqaa';
+
+        document.getElementById('enInput').value = state.enText;
+        document.getElementById('arInput').value = state.arBaseText;
+        document.getElementById('kashidaSlider').value = state.kashida;
+        document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
+        document.getElementById('arFontSelect').value = state.arFont;
+        setKashidaLock(pack === 'names99' || pack === 'verses');
+
+        document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
+        syncPackGridActive();
+        updateValidationUI();
+        preloadCanvasFonts().then(renderLivePreview);
+      }
+
+      let activePackTab = 'quick';
+
+      function buildPackGrid() {
+        const grid = document.getElementById('packGrid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        let items = [];
+        if (activePackTab === 'quick') {
+          items = QUICK_PRESETS.map((p) => ({ key: 'quick:' + p.en, ar: p.ar, en: p.en, preset: p, title: p.en }));
+        } else if (activePackTab === 'names99') {
+          items = NAMES99.map((n, i) => ({ key: 'names99:' + (i + 1), ar: n.ar, en: n.en, num: i + 1, item: n, pack: 'names99', title: n.meaning }));
+        } else if (activePackTab === 'verses') {
+          items = VERSES.map((v) => ({ key: 'verses:' + v.ref, ar: v.ar, en: v.ref, item: v, pack: 'verses', title: v.en }));
+        } else {
+          items = PHRASES.map((p) => ({ key: 'phrases:' + p.en, ar: p.ar, en: p.en, item: p, pack: 'phrases', title: p.meaning }));
+        }
+
+        items.forEach((entry) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pack-item';
+          btn.dataset.packKey = entry.key;
+          btn.title = entry.title;
+          btn.innerHTML = `${entry.num ? `<span class="pack-num">${entry.num}</span>` : ''}<span class="pack-ar">${entry.ar}</span><span class="pack-en">${entry.en}</span>`;
+          btn.addEventListener('click', () => {
+            if (entry.preset) {
+              applyPreset(entry.preset);
+            } else {
+              applyPackItem(entry.pack, entry.item, entry.num);
+            }
+          });
+          grid.appendChild(btn);
+        });
+
+        syncPackGridActive();
+      }
+
+      function syncPackGridActive() {
+        document.querySelectorAll('#packGrid .pack-item').forEach((b) => {
+          b.classList.toggle('active', b.dataset.packKey === state.packKey);
+        });
+      }
+
+      function inspireMe() {
+        const r = Math.random();
+        if (r < 0.35) {
+          const p = QUICK_PRESETS[Math.floor(Math.random() * QUICK_PRESETS.length)];
+          applyPreset(p);
+        } else if (r < 0.6) {
+          const idx = Math.floor(Math.random() * NAMES99.length);
+          applyPackItem('names99', NAMES99[idx], idx + 1);
+        } else if (r < 0.8) {
+          const v = VERSES[Math.floor(Math.random() * VERSES.length)];
+          applyPackItem('verses', v);
+        } else {
+          const ph = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+          applyPackItem('phrases', ph);
+        }
+        const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+        applyPalette(pal.id);
+
+        if (Math.random() < 0.5) {
+          const styles = ['solid', 'radial', 'linear'];
+          state.bgStyle = styles[Math.floor(Math.random() * styles.length)];
+          document.getElementById('bgStyleSelect').value = state.bgStyle;
+        }
+        renderLivePreview();
+      }
+
+      // Canvas does not reliably trigger webfont loads — preload the active pair, then render.
+      function ensureFontLoaded(weight, family) {
+        if (!document.fonts || !document.fonts.load) return Promise.resolve();
+        return document.fonts.load(`${weight} 32px "${family}"`).catch(() => null);
+      }
+
+      function preloadCanvasFonts() {
+        const enWeight = SINGLE_WEIGHT_FONTS.has(state.enFont) ? '400' : (state.enFont === 'Playfair Display' ? '900' : '800');
+        const arWeight = SINGLE_WEIGHT_FONTS.has(state.arFont) ? '400' : '700';
+        return Promise.all([
+          ensureFontLoaded(enWeight, state.enFont),
+          ensureFontLoaded(arWeight, state.arFont),
+        ]).then(() => true);
+      }
+
+      // 13. Bootstrap & Event Wiring
+      function init() {
+        try {
+          // Build Top Preset Pills
+          const presetStrip = document.getElementById('presetStrip');
+          QUICK_PRESETS.forEach((preset, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'preset-pill' + (idx === 0 ? ' active' : '');
+            btn.dataset.preset = preset.en;
+            btn.innerHTML = `<span>${preset.en}</span><span class="ar-mini">${preset.ar}</span>`;
+            btn.addEventListener('click', () => applyPreset(preset));
+            presetStrip.appendChild(btn);
+          });
+
+          // Build Palette Swatch Grid
+          const paletteGrid = document.getElementById('paletteGrid');
+          PALETTES.forEach((p) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'palette-swatch-btn' + (p.id === state.paletteId ? ' active' : '');
+            btn.dataset.palette = p.id;
+            btn.innerHTML = `
+              <span class="swatch-circle" style="background:${p.bg}">
+                <span style="background:${p.ar}"></span>
+              </span>
+              <span class="swatch-name">${p.name.split(' ')[0]}</span>
+            `;
+            btn.addEventListener('click', () => applyPalette(p.id));
+            paletteGrid.appendChild(btn);
+          });
+
+          // Content Library tabs & grid
+          document.querySelectorAll('.pack-tab').forEach((tab) => {
+            tab.addEventListener('click', () => {
+              activePackTab = tab.dataset.pack;
+              document.querySelectorAll('.pack-tab').forEach((t) => t.classList.toggle('active', t === tab));
+              document.getElementById('packLabel').textContent = {
+                quick: 'Quick Names',
+                names99: '99 Names of Allah',
+                verses: 'Quranic Verses',
+                phrases: 'Phrases',
+              }[activePackTab];
+              buildPackGrid();
+            });
+          });
+          buildPackGrid();
+
+          // English Name Input
+          document.getElementById('enInput').addEventListener('input', (e) => {
+            state.enText = e.target.value;
+            state.pack = 'custom';
+            state.packKey = null;
+            state.packMeta = null;
+            setKashidaLock(false);
+            document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
+            syncPackGridActive();
+            updateValidationUI();
+            renderLivePreview();
+          });
+
+          // Direct Arabic Input
+          document.getElementById('arInput').addEventListener('input', (e) => {
+            state.arBaseText = e.target.value.replace(/ـ+/g, '');
+            state.autoSync = false;
+            state.pack = 'custom';
+            state.packKey = null;
+            state.packMeta = null;
+            setKashidaLock(false);
+            syncPackGridActive();
+            updateValidationUI();
+            renderLivePreview();
+          });
+
+          // Auto-Translate Button
+          document.getElementById('autoTranslateBtn').addEventListener('click', () => {
+            state.autoSync = true;
+            state.pack = 'custom';
+            state.packKey = null;
+            state.packMeta = null;
+            setKashidaLock(false);
+            syncPackGridActive();
+            updateValidationUI();
+            renderLivePreview();
+          });
+
+          // Weave Mode Cards
+          document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.weave = btn.dataset.weave;
+              document.querySelectorAll('#weaveGrid .choice-card').forEach((b) => b.classList.remove('active'));
+              btn.classList.add('active');
+              renderLivePreview();
+            });
+          });
+
+          // Sliders
+          document.getElementById('kashidaSlider').addEventListener('input', (e) => {
+            state.kashida = Number(e.target.value);
+            document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
+            document.getElementById('kashidaPreview').textContent = applyKashida(state.arBaseText, state.kashida) || '—';
+            renderLivePreview();
+          });
+
+          document.getElementById('scaleSlider').addEventListener('input', (e) => {
+            state.scale = Number(e.target.value);
+            document.getElementById('scaleVal').textContent = `${state.scale}%`;
+            renderLivePreview();
+          });
+
+          document.getElementById('offsetSlider').addEventListener('input', (e) => {
+            state.offsetY = Number(e.target.value);
+            document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
+            renderLivePreview();
+          });
+
+          // Font Selectors
+          document.getElementById('arFontSelect').addEventListener('change', (e) => {
+            state.arFont = e.target.value;
+            preloadCanvasFonts().then(renderLivePreview);
+          });
+
+          document.getElementById('enFontSelect').addEventListener('change', (e) => {
+            state.enFont = e.target.value;
+            preloadCanvasFonts().then(renderLivePreview);
+          });
+
+          // Custom Color Pickers
+          document.getElementById('bgColorPicker').addEventListener('input', (e) => {
+            state.bgColor = e.target.value;
+            document.getElementById('bgHexText').textContent = state.bgColor;
+            document.getElementById('paletteTitle').textContent = 'Custom Palette';
+            renderLivePreview();
+          });
+
+          document.getElementById('enColorPicker').addEventListener('input', (e) => {
+            state.enColor = e.target.value;
+            document.getElementById('enHexText').textContent = state.enColor;
+            document.getElementById('paletteTitle').textContent = 'Custom Palette';
+            renderLivePreview();
+          });
+
+          document.getElementById('arColorPicker').addEventListener('input', (e) => {
+            state.arColor = e.target.value;
+            document.getElementById('arHexText').textContent = state.arColor;
+            document.getElementById('paletteTitle').textContent = 'Custom Palette';
+            renderLivePreview();
+          });
+
+          // Backdrop style & pattern
+          document.getElementById('bgStyleSelect').addEventListener('change', (e) => {
+            state.bgStyle = e.target.value;
+            renderLivePreview();
+          });
+
+          document.getElementById('patternSelect').addEventListener('change', (e) => {
+            state.pattern = e.target.value;
+            renderLivePreview();
+          });
+
+          // Export format
+          document.getElementById('exportFormatSelect').addEventListener('change', (e) => {
+            state.exportFormat = e.target.value;
+            updateDownloadLabels();
+          });
+
+          // Clock Toggle
+          document.getElementById('clockPreviewToggle').addEventListener('change', (e) => {
+            state.showClock = e.target.checked;
+            renderLivePreview();
+          });
+
+          // Device Cards
+          document.querySelectorAll('#deviceGrid .choice-card').forEach((btn) => {
+            btn.addEventListener('click', () => applyDevice(btn.dataset.device));
+          });
+
+          // Shuffle / Inspire Me
+          document.getElementById('shuffleBtn').addEventListener('click', inspireMe);
+
+          // Share / Copy / Save
+          document.getElementById('copyLinkBtn').addEventListener('click', copyShareLink);
+          document.getElementById('shareBtn').addEventListener('click', nativeShare);
+          document.getElementById('saveDesignBtn').addEventListener('click', saveToGallery);
+
+          // Fullscreen Modal
+          const modal = document.getElementById('fullscreenModal');
+          const openModal = () => {
+            modal.classList.add('open');
+            renderFullscreenPreview();
+          };
+          const closeModal = () => modal.classList.remove('open');
+
+          document.getElementById('openModalTopBtn').addEventListener('click', openModal);
+          document.getElementById('openModalStageBtn').addEventListener('click', openModal);
+          document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal || e.target.id === 'modalCanvasWrap') closeModal();
+          });
+
+          // Keyboard shortcuts (skip while typing)
+          document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+              closeModal();
+              return;
+            }
+            if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+            const k = e.key.toLowerCase();
+            if (k === 'f') openModal();
+            else if (k === 'd') exportWallpaper();
+            else if (k === 's') inspireMe();
+            else if (k === 'c') copyShareLink();
+          });
+
+          // Download Buttons
+          document.getElementById('downloadTopBtn').addEventListener('click', exportWallpaper);
+          document.getElementById('downloadStageBtn').addEventListener('click', exportWallpaper);
+          document.getElementById('modalDownloadBtn').addEventListener('click', exportWallpaper);
+
+          // Resize & Font Load Re-renders
+          window.addEventListener('resize', renderLivePreview);
+
+          // Live clock keeps the preview honest (re-render every 30s)
+          window.__khattClockTimer = setInterval(() => {
+            if (state.showClock) renderLivePreview();
+          }, 30000);
+
+          // Immediate Initial Render (or restore shared link)
+          refreshGallery();
+          const restored = restoreFromHash();
+          if (!restored) {
+            updateValidationUI();
+            applyDevice('phone');
+            renderLivePreview();
+          }
+
+          if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => {
+              renderLivePreview();
+            });
+          }
+
+          preloadCanvasFonts().then(() => {
+            renderLivePreview();
+          });
+
+          // First-visit welcome
+          try {
+            if (!localStorage.getItem('khatt-seen-v2')) {
+              setTimeout(() => showToast('Welcome! Type your name ✨ or tap Inspire Me'), 900);
+              localStorage.setItem('khatt-seen-v2', '1');
+            }
+          } catch (e) {
+            /* ignore */
+          }
+        } catch (err) {
+          console.error('Initialization error:', err);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
