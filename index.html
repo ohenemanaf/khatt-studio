@@ -189,9 +189,15 @@
                     <button type="button" class="pack-tab" data-pack="phrases">Phrases</button>
                 </div>
 
-                <div class="pack-search-row">
-                    <input type="search" id="packSearchInput" class="pack-search-input"
-                        placeholder="Search names, Arabic, or meaning..." />
+                <div class="names99-nav" id="names99Nav" style="display: none;">
+                    <input type="search" id="names99SearchInput" class="pack-search-input"
+                        placeholder="Find a Name (#1–99, English, Arabic, meaning)..." />
+                    <div class="range-pills" id="names99Ranges" aria-label="Jump to range of 99 Names"></div>
+                    <div class="pager-row" id="names99Pager">
+                        <button type="button" class="pager-btn" id="names99Prev" aria-label="Previous page">← Prev</button>
+                        <span class="pager-status" id="names99Status">1–12 of 99</span>
+                        <button type="button" class="pager-btn" id="names99Next" aria-label="Next page">Next →</button>
+                    </div>
                 </div>
 
                 <div class="pack-grid" id="packGrid"></div>

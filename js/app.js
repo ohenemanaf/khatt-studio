@@ -23,7 +23,7 @@
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const isDesktop = vw >= 960;
-        const sidebarW = vw >= 1200 ? 430 : 390;
+        const sidebarW = vw >= 1200 ? 440 : 400;
 
         const maxW = isDesktop
             ? Math.max(240, Math.min(620, vw - sidebarW - 88))
@@ -617,31 +617,102 @@
     }
 
     let activePackTab = 'quick';
-    let packSearchQuery = '';
+    let names99SearchQuery = '';
+    let names99Page = 0;
+
+    // 8 balanced ranges -> crisp 2×4 jump grid with zero scrolling
+    const NAMES99_RANGES = [
+        { start: 0, end: 12 },
+        { start: 12, end: 24 },
+        { start: 24, end: 36 },
+        { start: 36, end: 48 },
+        { start: 48, end: 60 },
+        { start: 60, end: 72 },
+        { start: 72, end: 84 },
+        { start: 84, end: NAMES99.length },
+    ];
+
+    function buildNames99RangePills() {
+        const wrap = document.getElementById('names99Ranges');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        NAMES99_RANGES.forEach((range, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'range-pill' + (idx === names99Page ? ' active' : '');
+            btn.textContent = `${range.start + 1}–${range.end}`;
+            btn.addEventListener('click', () => {
+                names99SearchQuery = '';
+                const input = document.getElementById('names99SearchInput');
+                if (input) input.value = '';
+                names99Page = idx;
+                buildPackGrid();
+            });
+            wrap.appendChild(btn);
+        });
+    }
 
     function buildPackGrid() {
         const grid = document.getElementById('packGrid');
+        const nav99 = document.getElementById('names99Nav');
+        const pager = document.getElementById('names99Pager');
+        const rangesEl = document.getElementById('names99Ranges');
+        const statusEl = document.getElementById('names99Status');
+        const prevBtn = document.getElementById('names99Prev');
+        const nextBtn = document.getElementById('names99Next');
         if (!grid) return;
         grid.innerHTML = '';
 
+        const isNames99 = activePackTab === 'names99';
+        if (nav99) nav99.style.display = isNames99 ? 'flex' : 'none';
+
         let items = [];
         if (activePackTab === 'quick') {
-            items = QUICK_PRESETS.map((p) => ({ key: 'quick:' + p.en, ar: p.ar, en: p.en, preset: p, title: p.en, search: `${p.en} ${p.ar}` }));
-        } else if (activePackTab === 'names99') {
-            items = NAMES99.map((n, i) => ({ key: 'names99:' + (i + 1), ar: n.ar, en: n.en, num: i + 1, item: n, pack: 'names99', title: n.meaning, search: `${i + 1} ${n.en} ${n.ar} ${n.meaning}` }));
+            items = QUICK_PRESETS.map((p) => ({ key: 'quick:' + p.en, ar: p.ar, en: p.en, preset: p, title: p.en }));
+        } else if (isNames99) {
+            const all99 = NAMES99.map((n, i) => ({
+                key: 'names99:' + (i + 1),
+                ar: n.ar,
+                en: n.en,
+                num: i + 1,
+                item: n,
+                pack: 'names99',
+                title: n.meaning,
+                search: `${i + 1} ${n.en} ${n.ar} ${n.meaning}`,
+            }));
+            const q = names99SearchQuery.trim().toLowerCase();
+            if (q) {
+                items = all99.filter((entry) => entry.search.toLowerCase().includes(q));
+                if (pager) pager.style.display = 'flex';
+                if (rangesEl) rangesEl.style.display = 'none';
+                if (statusEl) statusEl.textContent = `${items.length} found`;
+                if (prevBtn) prevBtn.disabled = true;
+                if (nextBtn) nextBtn.disabled = true;
+            } else {
+                const range = NAMES99_RANGES[names99Page] || NAMES99_RANGES[0];
+                items = all99.slice(range.start, range.end);
+                if (pager) pager.style.display = 'flex';
+                if (rangesEl) rangesEl.style.display = 'grid';
+                if (statusEl) statusEl.textContent = `${range.start + 1}–${range.end} of ${NAMES99.length}`;
+                if (prevBtn) prevBtn.disabled = names99Page <= 0;
+                if (nextBtn) nextBtn.disabled = names99Page >= NAMES99_RANGES.length - 1;
+                document.querySelectorAll('#names99Ranges .range-pill').forEach((p, i) => {
+                    p.classList.toggle('active', i === names99Page);
+                });
+            }
         } else if (activePackTab === 'verses') {
-            items = VERSES.map((v) => ({ key: 'verses:' + v.ref, ar: v.ar, en: v.ref, item: v, pack: 'verses', title: v.en, search: `${v.ref} ${v.en} ${v.ar}` }));
+            items = VERSES.map((v) => ({ key: 'verses:' + v.ref, ar: v.ar, en: v.ref, item: v, pack: 'verses', title: v.en }));
         } else {
-            items = PHRASES.map((p) => ({ key: 'phrases:' + p.en, ar: p.ar, en: p.en, item: p, pack: 'phrases', title: p.meaning, search: `${p.en} ${p.ar} ${p.meaning}` }));
+            items = PHRASES.map((p) => ({ key: 'phrases:' + p.en, ar: p.ar, en: p.en, item: p, pack: 'phrases', title: p.meaning }));
         }
 
-        const q = packSearchQuery.trim().toLowerCase();
-        if (q) {
-            items = items.filter((entry) => entry.search.toLowerCase().includes(q));
-        }
+        // Smooth subtle fade when switching pages
+        grid.classList.remove('is-paged');
+        void grid.offsetWidth;
+        grid.classList.add('is-paged');
 
         if (!items.length) {
-            grid.innerHTML = '<div class="pack-empty">No matches in this tab. Try another search term or switch tabs.</div>';
+            grid.innerHTML = '<div class="pack-empty">No matching Name found. Try another number (1–99), word, or meaning.</div>';
             return;
         }
 
@@ -758,12 +829,27 @@
                     buildPackGrid();
                 });
             });
+            buildNames99RangePills();
             buildPackGrid();
 
-            // Content Library Search
-            document.getElementById('packSearchInput').addEventListener('input', (e) => {
-                packSearchQuery = e.target.value || '';
+            // Dedicated 99 Names Search & Pager (no scrolling required)
+            document.getElementById('names99SearchInput').addEventListener('input', (e) => {
+                names99SearchQuery = e.target.value || '';
                 buildPackGrid();
+            });
+
+            document.getElementById('names99Prev').addEventListener('click', () => {
+                if (names99Page > 0) {
+                    names99Page -= 1;
+                    buildPackGrid();
+                }
+            });
+
+            document.getElementById('names99Next').addEventListener('click', () => {
+                if (names99Page < NAMES99_RANGES.length - 1) {
+                    names99Page += 1;
+                    buildPackGrid();
+                }
             });
 
             // Subtitle toggle & custom text
