@@ -103,45 +103,68 @@
     }
 
     // 9. Native-Resolution Download Exporter (PNG / JPG / WebP)
+    let tideButton = null;
+
+    function currentExportMeta() {
+        const spec = DEVICES[state.device];
+        const fmt = state.exportFormat;
+        const slug = (state.enText || 'khatt-wallpaper')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-') || 'khatt-wallpaper';
+        return {
+            filename: `${slug}-${spec.id}-${spec.width}x${spec.height}.${fmt}`,
+            meta: `${spec.label} · ${spec.width}×${spec.height} px · ${fmt.toUpperCase()}`,
+        };
+    }
+
+    function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return 'HD';
+        if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    }
+
     function exportWallpaper() {
-        try {
-            const spec = DEVICES[state.device];
-            const fmt = state.exportFormat;
-            const exportCanvas = document.createElement('canvas');
-            // Render at exact native resolution (e.g. 1290x2796 or 3840x2160) with zero clock overlay
-            renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
+        return new Promise((resolve) => {
+            try {
+                const spec = DEVICES[state.device];
+                const fmt = state.exportFormat;
+                const exportCanvas = document.createElement('canvas');
+                // Render at exact native resolution (e.g. 1290x2796 or 3840x2160) with zero clock overlay
+                renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
 
-            const slug = (state.enText || 'khatt-wallpaper')
-                .trim()
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-') || 'khatt-wallpaper';
-            const filename = `${slug}-${spec.id}-${spec.width}x${spec.height}.${fmt}`;
-            const mime = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
-            const quality = fmt === 'jpg' ? 0.92 : undefined;
+                const { filename } = currentExportMeta();
+                const mime = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
+                const quality = fmt === 'jpg' ? 0.92 : undefined;
 
-            if (exportCanvas.toBlob) {
-                exportCanvas.toBlob((blob) => {
-                    if (!blob) {
-                        triggerDataUrlDownload(exportCanvas, filename, fmt);
-                        return;
-                    }
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = filename;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    setTimeout(() => URL.revokeObjectURL(url), 1500);
-                    showToast(`Downloaded ${filename}`);
-                }, mime, quality);
-            } else {
-                triggerDataUrlDownload(exportCanvas, filename, fmt);
+                if (exportCanvas.toBlob) {
+                    exportCanvas.toBlob((blob) => {
+                        if (!blob) {
+                            triggerDataUrlDownload(exportCanvas, filename, fmt);
+                            resolve({ filename, sizeLabel: 'HD' });
+                            return;
+                        }
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = filename;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        setTimeout(() => URL.revokeObjectURL(url), 1500);
+                        showToast(`Downloaded ${filename}`);
+                        resolve({ filename, sizeLabel: formatBytes(blob.size) });
+                    }, mime, quality);
+                } else {
+                    triggerDataUrlDownload(exportCanvas, filename, fmt);
+                    resolve({ filename, sizeLabel: 'HD' });
+                }
+            } catch (err) {
+                console.error('Export error:', err);
+                showToast('Export failed — please try again');
+                resolve({ filename: '', sizeLabel: 'HD' });
             }
-        } catch (err) {
-            console.error('Export error:', err);
-            showToast('Export failed — please try again');
-        }
+        });
     }
 
     function copyWallpaperImage() {
@@ -467,6 +490,10 @@
         const fmt = state.exportFormat.toUpperCase();
         document.getElementById('downloadStageLabel').textContent = `Download ${fmt} (${spec.width}×${spec.height})`;
         document.getElementById('modalDownloadBtn').textContent = `Download ${fmt}`;
+        if (tideButton) {
+            const { filename, meta } = currentExportMeta();
+            tideButton.updateMeta({ fileName: filename, fileMeta: meta });
+        }
     }
 
     function setKashidaLock(locked) {
@@ -509,6 +536,10 @@
         const subInput = document.getElementById('subtitleInput');
         if (subInput && !state.subtitleCustom) {
             subInput.value = getAutoSubtitle();
+        }
+        if (tideButton) {
+            const { filename, meta } = currentExportMeta();
+            tideButton.updateMeta({ fileName: filename, fileMeta: meta });
         }
     }
 
@@ -1057,10 +1088,24 @@
                 else if (k === 'c') copyShareLink();
             });
 
-            // Download Buttons
+            // Download Buttons + Tide Animated Download Card
             document.getElementById('downloadTopBtn').addEventListener('click', exportWallpaper);
             document.getElementById('downloadStageBtn').addEventListener('click', exportWallpaper);
             document.getElementById('modalDownloadBtn').addEventListener('click', exportWallpaper);
+
+            const tideMount = document.getElementById('tideDownloadMount');
+            if (tideMount && typeof window.createTideDownloadButton === 'function') {
+                const { filename, meta } = currentExportMeta();
+                tideButton = window.createTideDownloadButton(tideMount, {
+                    fileName: filename,
+                    fileMeta: meta,
+                    fileSize: 'HD',
+                    durationMs: 1400,
+                    holdMs: 2000,
+                    theme: 'light',
+                    onDownload: exportWallpaper,
+                });
+            }
 
             // Resize & Font Load Re-renders
             syncTopbarHeight();
