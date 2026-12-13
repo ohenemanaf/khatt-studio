@@ -733,8 +733,23 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             ctx.restore();
         };
 
+        // Use shaped glyph outlines for the recommended font pairs. The
+        // outline engine measures real path overlap; canvas remains the
+        // compatibility renderer for other fonts and weave modes.
+        const vectorRendered = Boolean(
+            enStr && arStr && ['through-weave', 'alternating'].includes(state.weave) &&
+            window.KhattVectorEngine?.renderWeave(ctx, {
+                W, H, cx, cy, arCy, enSize, arSize, arLines, arLineHeight,
+                letterBoxes, enFont: state.enFont, arFont: state.arFont,
+                enColor: state.enColor, arColor: state.arColor, maxArW,
+            })
+        );
+
         // 3-Layer Z-Depth Weaving Compositor
-        if (state.weave === 'arabic-front') {
+        if (vectorRendered) {
+            // The vector engine has composited Arabic body, English paths,
+            // alternating front crossings and the independent mark layer.
+        } else if (state.weave === 'arabic-front') {
             drawEnglishAll();
             drawArabic(false);
         } else if (state.weave === 'knockout') {
@@ -814,7 +829,7 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
 
         // Marks use the complete shaped Arabic run and are restored last in
         // every weave mode, including knockout, alternating, and Arabic-front.
-        if (arStr && arLines.length) {
+        if (!vectorRendered && arStr && arLines.length) {
             const markSource = document.createElement('canvas');
             markSource.width = W; markSource.height = H;
             const markCtx = markSource.getContext('2d');

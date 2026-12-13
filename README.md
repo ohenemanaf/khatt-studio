@@ -9,6 +9,7 @@ Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds
 - **Bilingual Name & Script Validator** — Built-in dictionary of 140+ authentic Arabic/Islamic names with meanings, plus phonetic transliteration and direct Arabic input.
 - **Content Library with Search** — Quick names, the **99 Names of Allah**, curated **Quranic verses**, and everyday Arabic **phrases** with live search across Arabic, English, and meanings.
 - **3-Layer Z-Depth Weaving Compositor** — Through-Letter Weave (with real glyph & Kashida bar measurement), Alternating Letters, Crisp Knockout, and Arabic Front modes.
+- **Outline-Based Alternating Weave** — HarfBuzz shapes Arabic and Latin text into glyph paths for the Geometric, Flowing, and Classic font pairings. The compositor measures path overlap at each Latin glyph, alternates Arabic depth right to left, and places detached Arabic marks on a dedicated final layer. Other font choices and weave styles use the canvas compatibility renderer.
 - **Calligraphic Elongation (Kashida)** — Adjustable tatweel stretch (automatically locked for sacred texts).
 - **Subtitles, Patterns & Frames** — Optional meaning / Surah:Ayah subtitle on the wallpaper, multi-line Arabic word wrapping for verses, Islamic geometric & starfield watermarks, and Minimal Hairline / Mihrab Arch frames.
 - **Live Lockscreen Preview & Hijri Date** — Real-time clock overlay with approximate Hijri date (preview only, never exported).
@@ -24,10 +25,15 @@ Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds
 ├── js/
 │   ├── data.js         # Devices, palettes, dictionary, 99 Names, verses, phrases & state
 │   ├── engine.js       # Kashida engine, validator, patterns, frames, clock & weave compositor
+│   ├── vector-engine.js # HarfBuzz shaping, glyph outlines & outline-based weave compositor
 │   └── app.js          # Preview sizing, export/clipboard, share links, gallery & events
+├── vendor/harfbuzzjs/  # Pinned HarfBuzz JavaScript and WebAssembly runtime (MIT)
+├── fonts/              # Local font outlines and their SIL Open Font licenses
 └── README.md
 ```
 
 ## Local Usage
 
-No build step required — open `index.html` directly in any modern browser, or serve the folder with any static server.
+No build step is required. Serve the folder with a static server to enable the vector engine, which fetches its local WebAssembly and font assets. Opening `index.html` directly still uses the canvas compatibility renderer when the browser blocks local asset fetches.
+
+The vector compositor uses actual glyph outlines for three bundled pairings. The live preview and wallpaper export are still drawn to canvas; editable SVG export and vector curve intersection solving remain future work.

@@ -868,7 +868,47 @@
         return Promise.all([
             ensureFontLoaded(enWeight, state.enFont),
             ensureFontLoaded(arWeight, state.arFont),
-        ]).then(() => true);
+            window.KhattVectorEngine
+                ? window.KhattVectorEngine.loadPair(state.arFont, state.enFont)
+                : Promise.resolve(false),
+        ]).then(() => {
+            updateVectorStatus();
+            return true;
+        });
+    }
+
+    function updateVectorStatus() {
+        const status = document.getElementById('vectorStatus');
+        const vector = window.KhattVectorEngine;
+        if (!status) return;
+        if (window.__khattVectorLoadFailed) {
+            status.dataset.state = 'fallback';
+            status.lastElementChild.textContent = 'Vector engine unavailable · canvas fallback is active';
+            return;
+        }
+        if (!vector) {
+            status.dataset.state = 'loading';
+            status.lastElementChild.textContent = 'Preparing vector lettering…';
+            return;
+        }
+        if (vector.hasFont(state.arFont) && vector.hasFont(state.enFont)) {
+            const weaveReady = ['through-weave', 'alternating'].includes(state.weave);
+            status.dataset.state = 'ready';
+            status.lastElementChild.textContent = weaveReady
+                ? 'Vector path weave active for this font pair'
+                : 'Vector fonts ready · choose a weave style to activate';
+            return;
+        }
+        if (!vector.supportsPair(state.arFont, state.enFont)) {
+            status.dataset.state = 'fallback';
+            status.lastElementChild.textContent = 'Canvas fallback · use Geometric, Flowing or Classic for vector paths';
+            return;
+        }
+        const failed = vector.hasFailedFont(state.arFont) || vector.hasFailedFont(state.enFont);
+        status.dataset.state = failed ? 'fallback' : 'loading';
+        status.lastElementChild.textContent = failed
+            ? 'Outline fonts could not load · canvas fallback is active'
+            : 'Loading vector outline fonts…';
     }
 
     function syncFontPairingButtons() {
@@ -1012,8 +1052,17 @@
                         b.classList.toggle('active', selected);
                         b.setAttribute('aria-pressed', String(selected));
                     });
+                    updateVectorStatus();
                     renderLivePreview();
                 });
+            });
+
+            window.addEventListener('khatt-vector-ready', () => {
+                preloadCanvasFonts().then(renderLivePreview);
+            });
+            window.addEventListener('khatt-vector-error', () => {
+                updateVectorStatus();
+                renderLivePreview();
             });
 
             // Sliders
