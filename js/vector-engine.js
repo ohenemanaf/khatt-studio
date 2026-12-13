@@ -62,6 +62,60 @@ function pathData(commands) {
     return commands.map((command) => `${command.type}${command.values.length ? command.values.join(' ') : ''}`).join('');
 }
 
+function measureContour(commands) {
+    const points = [];
+    let current = [0, 0];
+    let start = [0, 0];
+    const steps = 12;
+    for (const command of commands) {
+        const v = command.values;
+        if (command.type === 'M') {
+            current = [v[0], v[1]];
+            start = current;
+            points.push(current);
+        } else if (command.type === 'L') {
+            current = [v[0], v[1]];
+            points.push(current);
+        } else if (command.type === 'Q') {
+            const from = current;
+            const control = [v[0], v[1]];
+            const to = [v[2], v[3]];
+            for (let step = 1; step <= steps; step++) {
+                const t = step / steps, mt = 1 - t;
+                points.push([
+                    mt * mt * from[0] + 2 * mt * t * control[0] + t * t * to[0],
+                    mt * mt * from[1] + 2 * mt * t * control[1] + t * t * to[1],
+                ]);
+            }
+            current = to;
+        } else if (command.type === 'C') {
+            const from = current;
+            const c1 = [v[0], v[1]], c2 = [v[2], v[3]], to = [v[4], v[5]];
+            for (let step = 1; step <= steps; step++) {
+                const t = step / steps, mt = 1 - t;
+                points.push([
+                    mt ** 3 * from[0] + 3 * mt ** 2 * t * c1[0] + 3 * mt * t ** 2 * c2[0] + t ** 3 * to[0],
+                    mt ** 3 * from[1] + 3 * mt ** 2 * t * c1[1] + 3 * mt * t ** 2 * c2[1] + t ** 3 * to[1],
+                ]);
+            }
+            current = to;
+        } else if (command.type === 'Z') {
+            current = start;
+        }
+    }
+
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    let signedArea = 0;
+    for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        signedArea += a[0] * b[1] - b[0] * a[1];
+    }
+    const width = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
+    const height = ys.length ? Math.max(...ys) - Math.min(...ys) : 0;
+    return { width, height, bboxArea: width * height, areaSign: Math.sign(signedArea) };
+}
+
 function contourParts(font, glyphId, upem, extractDetachedMarks) {
     const cacheKey = `${font.ptr}:${glyphId}`;
     if (outlineCache.has(cacheKey)) return outlineCache.get(cacheKey);
@@ -79,34 +133,15 @@ function contourParts(font, glyphId, upem, extractDetachedMarks) {
     if (contour.length) contours.push(contour);
 
     const isMarkGlyph = font.getGlyphClass(glyphId) === hb.GlyphClass.MARK;
-    const contourMetrics = contours.map((part) => {
-        const xs = [], ys = [], points = [];
-        for (const command of part) {
-            const values = command.values;
-            for (let i = 0; i + 1 < values.length; i += 2) {
-                xs.push(values[i]);
-                ys.push(values[i + 1]);
-            }
-            if (command.type === 'M' || command.type === 'L') points.push([values[0], values[1]]);
-            else if (command.type === 'Q') points.push([values[2], values[3]]);
-            else if (command.type === 'C') points.push([values[4], values[5]]);
-        }
-        let signedArea = 0;
-        for (let i = 0; i < points.length; i++) {
-            const a = points[i], b = points[(i + 1) % points.length];
-            signedArea += a[0] * b[1] - b[0] * a[1];
-        }
-        const width = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
-        const height = ys.length ? Math.max(...ys) - Math.min(...ys) : 0;
-        return { width, height, bboxArea: width * height, areaSign: Math.sign(signedArea) };
-    });
+    const contourMetrics = contours.map(measureContour);
     const mainContourSign = contourMetrics.reduce((largest, metric) => metric.bboxArea > largest.bboxArea ? metric : largest, { bboxArea: 0, areaSign: 0 }).areaSign;
     const bodyContours = [];
     const markContours = [];
     for (let i = 0; i < contours.length; i++) {
         const part = contours[i];
         const metric = contourMetrics[i];
-        const compactDetachedContour = extractDetachedMarks && !isMarkGlyph && metric.width < upem * 0.34 && metric.height < upem * 0.34 &&
+        const compactDetachedContour = extractDetachedMarks && !isMarkGlyph && mainContourSign !== 0 && metric.areaSign !== 0 &&
+            metric.width < upem * 0.34 && metric.height < upem * 0.34 &&
             metric.bboxArea < upem * upem * 0.075 && metric.areaSign === mainContourSign;
         if (isMarkGlyph || compactDetachedContour) markContours.push(part);
         else bodyContours.push(part);
