@@ -15,7 +15,7 @@ const outlineCache = new Map();
 const shapedRunCache = new Map();
 const pathObjectCache = new Map();
 const failedFonts = new Set();
-const svgNamespace = 'http://www.w3.org/2000/svg';
+let latestSvgMarkup = null;
 
 async function loadFont(family) {
     if (loadedFonts.has(family)) return loadedFonts.get(family);
@@ -191,7 +191,47 @@ function createCanvas(width, height) {
     return canvas;
 }
 
+function svgGlyphGroup(run, originX, baselineY, scaleX, scaleY, layer, groupId) {
+    const glyphPaths = run.glyphs.map((glyph) => {
+        const d = layer === 'marks' ? glyph.contours.marks : layer === 'body' ? glyph.contours.body : '';
+        if (!d) return '';
+        return `<path d="${d}" transform="translate(${glyph.x} ${glyph.y})"/>`;
+    }).join('');
+    if (!glyphPaths) return '';
+    return `<g${groupId ? ` id="${groupId}"` : ''} transform="translate(${originX} ${baselineY}) scale(${scaleX} ${-scaleY})">${glyphPaths}</g>`;
+}
+
+function buildSvgMarkup(options, arabicLayouts, englishLetters, frontLetters, enBaseline, enScale) {
+    const { W, H, enFont, arFont, enColor, arColor } = options;
+    const arabicBody = arabicLayouts.map((layout) => svgGlyphGroup(
+        layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, 'body', null,
+    )).join('');
+    const arabicMarks = arabicLayouts.map((layout) => svgGlyphGroup(
+        layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, 'marks', null,
+    )).join('');
+    const englishPaths = englishLetters.map(({ box, run }, index) => {
+        const x = box.centerX - (run.width * enScale) / 2;
+        return svgGlyphGroup(run, x, enBaseline, enScale, enScale, 'body', `english-letter-${index}`);
+    }).join('');
+    const crossingClip = frontLetters.map(({ box, run }, index) => {
+        const x = box.centerX - (run.width * enScale) / 2;
+        return svgGlyphGroup(run, x, enBaseline, enScale, enScale, 'body', `front-crossing-${index}`);
+    }).join('');
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="art-title art-description">
+<title id="art-title">Arabic and English interwoven lettering</title>
+<desc id="art-description">Transparent vector artwork. Arabic strokes weave in front of and behind the English letters; Arabic marks are on top.</desc>
+<metadata>Arabic typeface: ${arFont}; Latin typeface: ${enFont}. Glyphs are converted to editable paths.</metadata>
+<defs><clipPath id="arabic-front-crossings" clipPathUnits="userSpaceOnUse">${crossingClip}</clipPath></defs>
+<g id="arabic-strokes" fill="${arColor}">${arabicBody}</g>
+<g id="english-letterforms" fill="${enColor}">${englishPaths}</g>
+<g id="arabic-front-layer" fill="${arColor}" clip-path="url(#arabic-front-crossings)">${arabicBody}</g>
+<g id="arabic-dots-and-marks" fill="${arColor}">${arabicMarks}</g>
+</svg>`;
+}
+
 function renderWeave(ctx, options) {
+    latestSvgMarkup = null;
     const {
         W, H, cx, cy, arCy, enSize, arSize, arLines, arLineHeight,
         letterBoxes, enFont, arFont, enColor, arColor, maxArW,
@@ -292,6 +332,7 @@ function renderWeave(ctx, options) {
     }
 
     intersected.sort((a, b) => b.box.centerX - a.box.centerX);
+    const frontLetters = intersected.filter((_, crossingIndex) => crossingIndex % 2 === 0);
     intersected.forEach(({ box, run }, crossingIndex) => {
         if (crossingIndex % 2 !== 0) return; // Z(i)=(-1)^i; even indices are FRONT.
         const originX = box.centerX - (run.width * enScale) / 2;
@@ -309,6 +350,7 @@ function renderWeave(ctx, options) {
     ctx.drawImage(englishLayer, x0, y0);
     ctx.drawImage(frontLayer, x0, y0);
     ctx.drawImage(markLayer, x0, y0);
+    latestSvgMarkup = buildSvgMarkup(options, arabicLayouts, englishLetters, frontLetters, enBaseline, enScale);
     return true;
 }
 
@@ -319,6 +361,7 @@ const engine = {
     hasFailedFont: (family) => failedFonts.has(family),
     loadPair,
     renderWeave,
+    getLatestSvg: () => latestSvgMarkup,
 };
 
 window.KhattVectorEngine = engine;

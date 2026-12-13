@@ -178,6 +178,54 @@
         });
     }
 
+    async function exportVectorSvg() {
+        const vector = window.KhattVectorEngine;
+        if (!vector || !vector.supportsPair(state.arFont, state.enFont) ||
+            !['through-weave', 'alternating'].includes(state.weave)) {
+            showToast('SVG lettering needs a recommended font pair and an alternating weave');
+            return;
+        }
+        if (!(state.enText || '').trim() || !(state.arBaseText || '').trim()) {
+            showToast('Enter both English and Arabic text before exporting SVG');
+            return;
+        }
+
+        const button = document.getElementById('downloadSvgBtn');
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Preparing…';
+        }
+        try {
+            const loaded = await vector.loadPair(state.arFont, state.enFont);
+            if (!loaded) throw new Error('Outline fonts could not be loaded');
+            const spec = DEVICES[state.device];
+            const layoutCanvas = document.createElement('canvas');
+            renderWallpaperToCanvas(layoutCanvas, spec.width, spec.height, 1, false);
+            const markup = vector.getLatestSvg();
+            if (!markup) throw new Error('This composition could not be converted to SVG');
+            const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const slug = (state.enText || 'khatt')
+                .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'khatt';
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${slug}-${spec.id}-lettering.svg`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            showToast('Downloaded editable vector lettering');
+        } catch (error) {
+            console.error('SVG export error:', error);
+            showToast('SVG export failed — try a recommended font pairing');
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.textContent = 'Download SVG';
+            }
+        }
+    }
+
     function copyWallpaperImage() {
         try {
             const spec = DEVICES[state.device];
@@ -1222,6 +1270,7 @@
                 state.exportFormat = e.target.value;
                 updateDownloadLabels();
             });
+            document.getElementById('downloadSvgBtn').addEventListener('click', exportVectorSvg);
 
             document.querySelectorAll('#exportModeToggle .seg-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {

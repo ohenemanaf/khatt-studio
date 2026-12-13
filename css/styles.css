@@ -1237,6 +1237,39 @@ body {
     font-weight: 750;
 }
 
+.svg-export-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-muted);
+}
+
+.svg-export-card > div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+.svg-export-card strong {
+    color: var(--text-primary);
+    font-size: 12px;
+}
+
+.svg-export-card span {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.svg-export-card .btn {
+    flex: 0 0 auto;
+    min-height: 36px;
+}
+
 /* Sliders */
 .slider-block {
     display: flex;

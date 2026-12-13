@@ -10,6 +10,7 @@ Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds
 - **Content Library with Search** — Quick names, the **99 Names of Allah**, curated **Quranic verses**, and everyday Arabic **phrases** with live search across Arabic, English, and meanings.
 - **3-Layer Z-Depth Weaving Compositor** — Through-Letter Weave (with real glyph & Kashida bar measurement), Alternating Letters, Crisp Knockout, and Arabic Front modes.
 - **Outline-Based Alternating Weave** — HarfBuzz shapes Arabic and Latin text into glyph paths for the Geometric, Flowing, and Classic font pairings. The compositor measures path overlap at each Latin glyph, alternates Arabic depth right to left, and places detached Arabic marks on a dedicated final layer. Other font choices and weave styles use the canvas compatibility renderer.
+- **Editable Vector Lettering** — Export the woven type as a transparent, device-sized SVG. English letters, Arabic strokes, foreground crossings and Arabic marks are separate path groups. This export contains the lettering composition; wallpaper backgrounds, patterns and frames remain part of PNG/JPG/WebP exports.
 - **Calligraphic Elongation (Kashida)** — Adjustable tatweel stretch (automatically locked for sacred texts).
 - **Subtitles, Patterns & Frames** — Optional meaning / Surah:Ayah subtitle on the wallpaper, multi-line Arabic word wrapping for verses, Islamic geometric & starfield watermarks, and Minimal Hairline / Mihrab Arch frames.
 - **Live Lockscreen Preview & Hijri Date** — Real-time clock overlay with approximate Hijri date (preview only, never exported).
@@ -36,4 +37,4 @@ Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds
 
 No build step is required. Serve the folder with a static server to enable the vector engine, which fetches its local WebAssembly and font assets. Opening `index.html` directly still uses the canvas compatibility renderer when the browser blocks local asset fetches.
 
-The vector compositor uses actual glyph outlines for three bundled pairings. The live preview and wallpaper export are still drawn to canvas; editable SVG export and vector curve intersection solving remain future work.
+  The vector compositor uses actual glyph outlines for three bundled pairings. Wallpaper previews and full wallpaper exports are still drawn to canvas. SVG export provides editable typographic paths; exact curve-to-curve intersection solving and SVG versions of wallpaper backgrounds and frames remain future work.
