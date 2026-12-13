@@ -249,11 +249,11 @@
                 <div class="grid-2" id="weaveGrid" role="group" aria-label="Weaving style">
                     <button type="button" class="choice-card active" aria-pressed="true" data-weave="through-weave">
                         <span class="choice-title">Through-Letter Weave</span>
-                        <span class="choice-sub">Kashida bar & dots interlace</span>
+                        <span class="choice-sub">Strokes pass over and under the letters</span>
                     </button>
                     <button type="button" class="choice-card" aria-pressed="false" data-weave="alternating">
                         <span class="choice-title">Alternating Letters</span>
-                        <span class="choice-sub">Odd front, even behind</span>
+                        <span class="choice-sub">Front, behind, then repeat at crossings</span>
                     </button>
                     <button type="button" class="choice-card" aria-pressed="false" data-weave="knockout">
                         <span class="choice-title">Crisp Knockout</span>
@@ -263,6 +263,13 @@
                         <span class="choice-title">Arabic Front</span>
                         <span class="choice-sub">Calligraphy layered over</span>
                     </button>
+                </div>
+                <div class="weave-guidance" id="weaveGuidance" aria-live="polite">
+                    <span class="weave-guidance-icon" aria-hidden="true">↕</span>
+                    <span class="weave-guidance-copy">
+                        <strong id="weaveGuidanceTitle">Alternating crossings</strong>
+                        <span id="weaveGuidanceText">Arabic strokes move in front of one letter and behind the next. Dots stay in front.</span>
+                    </span>
                 </div>
 
                 <div class="slider-block">

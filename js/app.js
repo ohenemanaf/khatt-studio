@@ -880,6 +880,7 @@
     function updateVectorStatus() {
         const status = document.getElementById('vectorStatus');
         const vector = window.KhattVectorEngine;
+        updateWeaveGuidance();
         if (!status) return;
         if (window.__khattVectorLoadFailed) {
             status.dataset.state = 'fallback';
@@ -909,6 +910,42 @@
         status.lastElementChild.textContent = failed
             ? 'Outline fonts could not load · canvas fallback is active'
             : 'Loading vector outline fonts…';
+    }
+
+    function updateWeaveGuidance() {
+        const title = document.getElementById('weaveGuidanceTitle');
+        const text = document.getElementById('weaveGuidanceText');
+        const icon = document.querySelector('.weave-guidance-icon');
+        if (!title || !text) return;
+        const guidance = {
+            'through-weave': {
+                title: 'Alternating crossings',
+                text: 'Arabic strokes move in front of one letter and behind the next. Dots stay in front.',
+                icon: '↕',
+            },
+            alternating: {
+                title: 'Front-first sequence',
+                text: 'The first crossing passes in front, the next slips behind, then the order repeats.',
+                icon: '⇅',
+            },
+            knockout: {
+                title: 'Clear separation',
+                text: 'A slim background edge keeps the Arabic and English strokes distinct.',
+                icon: '◌',
+            },
+            'arabic-front': {
+                title: 'Calligraphy on top',
+                text: 'Arabic strokes stay in front of the English lettering. Dots stay visible above both.',
+                icon: '↥',
+            },
+        }[state.weave] || {
+            title: 'Alternating crossings',
+            text: 'Arabic strokes weave across the English letters. Dots stay in front.',
+            icon: '↕',
+        };
+        title.textContent = guidance.title;
+        text.textContent = guidance.text;
+        if (icon) icon.textContent = guidance.icon;
     }
 
     function syncFontPairingButtons() {
