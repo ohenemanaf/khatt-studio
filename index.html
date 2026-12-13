@@ -238,23 +238,28 @@
             <!-- 3. Weave Style & Kashida -->
             <section class="section-card">
                 <div class="section-header">
-                    <span class="section-title">3. Weave & Calligraphic Stretch</span>
+                    <span class="section-title">3. Weave & Typography</span>
                 </div>
+                <p class="section-hint">Choose a weave, then tune the letterforms and their balance.</p>
 
-                <div class="grid-2" id="weaveGrid">
-                    <button type="button" class="choice-card active" data-weave="through-weave">
+                <div class="control-group-heading">
+                    <span>Weaving style</span>
+                    <span>Choose the layer relationship</span>
+                </div>
+                <div class="grid-2" id="weaveGrid" role="group" aria-label="Weaving style">
+                    <button type="button" class="choice-card active" aria-pressed="true" data-weave="through-weave">
                         <span class="choice-title">Through-Letter Weave</span>
                         <span class="choice-sub">Kashida bar & dots interlace</span>
                     </button>
-                    <button type="button" class="choice-card" data-weave="alternating">
+                    <button type="button" class="choice-card" aria-pressed="false" data-weave="alternating">
                         <span class="choice-title">Alternating Letters</span>
                         <span class="choice-sub">Odd front, even behind</span>
                     </button>
-                    <button type="button" class="choice-card" data-weave="knockout">
+                    <button type="button" class="choice-card" aria-pressed="false" data-weave="knockout">
                         <span class="choice-title">Crisp Knockout</span>
                         <span class="choice-sub">Clean halo stroke cutout</span>
                     </button>
-                    <button type="button" class="choice-card" data-weave="arabic-front">
+                    <button type="button" class="choice-card" aria-pressed="false" data-weave="arabic-front">
                         <span class="choice-title">Arabic Front</span>
                         <span class="choice-sub">Calligraphy layered over</span>
                     </button>
@@ -265,12 +270,19 @@
                         <span class="slider-label">Kashida Stretch (تطويل)</span>
                         <span class="slider-val" id="kashidaVal">65%</span>
                     </div>
-                    <input type="range" id="kashidaSlider" min="0" max="100" step="5" value="65" />
+                    <input type="range" id="kashidaSlider" aria-label="Arabic stretch (tatweel)" min="0" max="100" step="5" value="65" />
                     <span class="lock-note" id="kashidaLockNote" style="display: none;">🔒 Kashida locked — sacred text
                         is never stretched</span>
                 </div>
 
-                <div class="grid-2">
+                <div class="control-group-heading">
+                    <div class="control-group-heading-row">
+                        <span>Letterforms</span>
+                        <button type="button" class="reset-control" id="resetTypeBtn" aria-label="Reset typography settings">Reset type</button>
+                    </div>
+                    <span>Choose an Arabic face and an English face</span>
+                </div>
+                <div class="font-select-stack">
                     <div class="field-group">
                         <label class="field-label" for="arFontSelect">Arabic Calligraphy</label>
                         <select id="arFontSelect" class="select-input" style="font-size: 12.5px;">
@@ -302,35 +314,36 @@
 
                 <div class="slider-block">
                     <div class="slider-header">
-                        <span class="slider-label">Typography Scale</span>
+                        <label class="slider-label" for="scaleSlider">Overall type scale</label>
                         <span class="slider-val" id="scaleVal">100%</span>
                     </div>
-                    <input type="range" id="scaleSlider" min="65" max="135" step="5" value="100" />
+                    <input type="range" id="scaleSlider" aria-label="Overall type scale" min="65" max="135" step="5" value="100" />
                 </div>
 
-                <div class="grid-2">
-                    <div class="slider-block">
+                <div class="type-size-grid">
+                    <div class="type-size-card slider-block">
                         <div class="slider-header">
                             <label class="slider-label" for="enSizeSlider">English size</label>
                             <span class="slider-val" id="enSizeVal">100%</span>
                         </div>
-                        <input type="range" id="enSizeSlider" min="70" max="140" step="5" value="100" />
+                        <input type="range" id="enSizeSlider" aria-label="English letter size" min="70" max="140" step="5" value="100" />
                     </div>
-                    <div class="slider-block">
+                    <div class="type-size-card slider-block">
                         <div class="slider-header">
                             <label class="slider-label" for="arSizeSlider">Arabic size</label>
                             <span class="slider-val" id="arSizeVal">100%</span>
                         </div>
-                        <input type="range" id="arSizeSlider" min="70" max="140" step="5" value="100" />
+                        <input type="range" id="arSizeSlider" aria-label="Arabic letter size" min="70" max="140" step="5" value="100" />
                     </div>
                 </div>
+                <p class="settings-help">100% is the starting point. Overall scale changes both words; size controls adjust their balance.</p>
 
                 <div class="slider-block">
                     <div class="slider-header">
-                        <span class="slider-label">Arabic Vertical Offset</span>
+                        <label class="slider-label" for="offsetSlider">Arabic vertical position</label>
                         <span class="slider-val" id="offsetVal">+4%</span>
                     </div>
-                    <input type="range" id="offsetSlider" min="-25" max="25" step="1" value="4" />
+                    <input type="range" id="offsetSlider" aria-label="Arabic vertical position" min="-25" max="25" step="1" value="4" />
                 </div>
             </section>
 

@@ -321,7 +321,9 @@
         document.getElementById('enFontSelect').value = state.enFont;
 
         document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
-            btn.classList.toggle('active', btn.dataset.weave === state.weave);
+            const selected = btn.dataset.weave === state.weave;
+            btn.classList.toggle('active', selected);
+            btn.setAttribute('aria-pressed', String(selected));
         });
         document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
 
@@ -606,7 +608,9 @@
         state.device = deviceId;
 
         document.querySelectorAll('#deviceGrid .choice-card').forEach((btn) => {
-            btn.classList.toggle('active', btn.dataset.device === deviceId);
+            const selected = btn.dataset.device === deviceId;
+            btn.classList.toggle('active', selected);
+            btn.setAttribute('aria-pressed', String(selected));
         });
 
         document.getElementById('resBadge').textContent = `${spec.width}×${spec.height}`;
@@ -647,7 +651,9 @@
         setKashidaLock(false);
 
         document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
-            btn.classList.toggle('active', btn.dataset.weave === preset.weave);
+            const selected = btn.dataset.weave === preset.weave;
+            btn.classList.toggle('active', selected);
+            btn.setAttribute('aria-pressed', String(selected));
         });
 
         document.querySelectorAll('.preset-pill').forEach((btn) => {
@@ -990,8 +996,11 @@
             document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     state.weave = btn.dataset.weave;
-                    document.querySelectorAll('#weaveGrid .choice-card').forEach((b) => b.classList.remove('active'));
-                    btn.classList.add('active');
+                    document.querySelectorAll('#weaveGrid .choice-card').forEach((b) => {
+                        const selected = b === btn;
+                        b.classList.toggle('active', selected);
+                        b.setAttribute('aria-pressed', String(selected));
+                    });
                     renderLivePreview();
                 });
             });
@@ -1026,6 +1035,26 @@
                 state.offsetY = Number(e.target.value);
                 document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
                 renderLivePreview();
+            });
+
+            document.getElementById('resetTypeBtn').addEventListener('click', () => {
+                state.arFont = 'Noto Kufi Arabic';
+                state.enFont = 'Montserrat';
+                state.scale = 100;
+                state.enSizeScale = 100;
+                state.arSizeScale = 100;
+                state.offsetY = 4;
+                document.getElementById('arFontSelect').value = state.arFont;
+                document.getElementById('enFontSelect').value = state.enFont;
+                document.getElementById('scaleSlider').value = state.scale;
+                document.getElementById('scaleVal').textContent = '100%';
+                document.getElementById('enSizeSlider').value = state.enSizeScale;
+                document.getElementById('enSizeVal').textContent = '100%';
+                document.getElementById('arSizeSlider').value = state.arSizeScale;
+                document.getElementById('arSizeVal').textContent = '100%';
+                document.getElementById('offsetSlider').value = state.offsetY;
+                document.getElementById('offsetVal').textContent = '+4%';
+                preloadCanvasFonts().then(renderLivePreview);
             });
 
             // Font Selectors
