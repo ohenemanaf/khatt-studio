@@ -366,7 +366,7 @@ const state = {
     scale: 100,
     enSizeScale: 100,
     arSizeScale: 100,
-    offsetY: 4,
+    offsetY: -2,
     paletteId: 'blush-noor',
     bgColor: '#F7E8DE',
     enColor: '#F5C76B',

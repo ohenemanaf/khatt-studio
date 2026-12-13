@@ -152,8 +152,12 @@ function contourParts(font, face, glyphId, upem, extractDetachedMarks) {
     const result = {
         body: pathData(bodyContours.flat()),
         marks: pathData(markContours.flat()),
+        bodyContours,
     };
-    if (!isMarkGlyph && !result.body) result.body = pathData(commands);
+    if (!isMarkGlyph && !result.body) {
+        result.body = pathData(commands);
+        result.bodyContours = [commands];
+    }
     outlineCache.set(cacheKey, result);
     return result;
 }
@@ -197,6 +201,170 @@ function shapeText(family, text, direction) {
     if (shapedRunCache.size > 600) shapedRunCache.clear();
     shapedRunCache.set(cacheKey, run);
     return run;
+}
+
+function glyphRunBounds(run) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const glyph of run.glyphs) {
+        const ext = glyph.extents;
+        if (!ext) continue;
+        const x0 = glyph.x + ext.xBearing;
+        const x1 = x0 + ext.width;
+        const y0 = glyph.y + ext.yBearing;
+        const y1 = y0 + ext.height;
+        minX = Math.min(minX, x0, x1);
+        maxX = Math.max(maxX, x0, x1);
+        minY = Math.min(minY, y0, y1);
+        maxY = Math.max(maxY, y0, y1);
+    }
+    if (!Number.isFinite(minY)) {
+        minY = run.extents.descender;
+        maxY = run.extents.ascender;
+        minX = 0;
+        maxX = run.width;
+    }
+    return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY, centerY: (minY + maxY) / 2 };
+}
+
+function combineBounds(boundsList) {
+    return boundsList.reduce((combined, bounds) => ({
+        minX: Math.min(combined.minX, bounds.minX),
+        minY: Math.min(combined.minY, bounds.minY),
+        maxX: Math.max(combined.maxX, bounds.maxX),
+        maxY: Math.max(combined.maxY, bounds.maxY),
+    }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+}
+
+function flattenRunOutline(run, originX, baselineY, scaleX, scaleY) {
+    const segments = [];
+    const toScreen = (glyph, x, y) => ({
+        x: originX + (glyph.x + x) * scaleX,
+        y: baselineY - (glyph.y + y) * scaleY,
+    });
+    const append = (from, to) => {
+        if (Math.hypot(to.x - from.x, to.y - from.y) < 0.05) return;
+        segments.push({
+            a: from, b: to,
+            minX: Math.min(from.x, to.x), maxX: Math.max(from.x, to.x),
+            minY: Math.min(from.y, to.y), maxY: Math.max(from.y, to.y),
+        });
+    };
+
+    for (const glyph of run.glyphs) {
+        for (const contour of glyph.contours.bodyContours || []) {
+            let current = [0, 0];
+            let start = [0, 0];
+            for (const command of contour) {
+                const v = command.values;
+                if (command.type === 'M') {
+                    current = [v[0], v[1]];
+                    start = current;
+                } else if (command.type === 'L') {
+                    const next = [v[0], v[1]];
+                    append(toScreen(glyph, ...current), toScreen(glyph, ...next));
+                    current = next;
+                } else if (command.type === 'Q') {
+                    const from = current, control = [v[0], v[1]], end = [v[2], v[3]];
+                    let previous = from;
+                    for (let step = 1; step <= 8; step++) {
+                        const t = step / 8, mt = 1 - t;
+                        const next = [
+                            mt * mt * from[0] + 2 * mt * t * control[0] + t * t * end[0],
+                            mt * mt * from[1] + 2 * mt * t * control[1] + t * t * end[1],
+                        ];
+                        append(toScreen(glyph, ...previous), toScreen(glyph, ...next));
+                        previous = next;
+                    }
+                    current = end;
+                } else if (command.type === 'C') {
+                    const from = current, c1 = [v[0], v[1]], c2 = [v[2], v[3]], end = [v[4], v[5]];
+                    let previous = from;
+                    for (let step = 1; step <= 10; step++) {
+                        const t = step / 10, mt = 1 - t;
+                        const next = [
+                            mt ** 3 * from[0] + 3 * mt ** 2 * t * c1[0] + 3 * mt * t ** 2 * c2[0] + t ** 3 * end[0],
+                            mt ** 3 * from[1] + 3 * mt ** 2 * t * c1[1] + 3 * mt * t ** 2 * c2[1] + t ** 3 * end[1],
+                        ];
+                        append(toScreen(glyph, ...previous), toScreen(glyph, ...next));
+                        previous = next;
+                    }
+                    current = end;
+                } else if (command.type === 'Z') {
+                    append(toScreen(glyph, ...current), toScreen(glyph, ...start));
+                    current = start;
+                }
+            }
+        }
+    }
+    return segments;
+}
+
+function intersectOutlineSegments(firstSegments, secondSegments) {
+    const cellSize = 32;
+    const segmentCells = new Map();
+    const cellRange = (min, max) => [Math.floor(min / cellSize), Math.floor(max / cellSize)];
+    secondSegments.forEach((segment, index) => {
+        const [minCellX, maxCellX] = cellRange(segment.minX, segment.maxX);
+        const [minCellY, maxCellY] = cellRange(segment.minY, segment.maxY);
+        for (let y = minCellY; y <= maxCellY; y++) {
+            for (let x = minCellX; x <= maxCellX; x++) {
+                const key = `${x}:${y}`;
+                if (!segmentCells.has(key)) segmentCells.set(key, []);
+                segmentCells.get(key).push(index);
+            }
+        }
+    });
+    const intersections = [];
+    const pointCells = new Map();
+    const pointCellSize = 2;
+    const maxPairChecks = 30000;
+    const maxIntersectionPoints = 256;
+    let pairChecks = 0;
+    const isDuplicatePoint = (point) => {
+        const cellX = Math.floor(point.x / pointCellSize);
+        const cellY = Math.floor(point.y / pointCellSize);
+        for (let y = cellY - 1; y <= cellY + 1; y++) {
+            for (let x = cellX - 1; x <= cellX + 1; x++) {
+                const points = pointCells.get(`${x}:${y}`) || [];
+                if (points.some((candidate) => Math.hypot(candidate.x - point.x, candidate.y - point.y) < 1.25)) return true;
+            }
+        }
+        const key = `${cellX}:${cellY}`;
+        if (!pointCells.has(key)) pointCells.set(key, []);
+        pointCells.get(key).push(point);
+        return false;
+    };
+    segmentLoop: for (const first of firstSegments) {
+        const [minCellX, maxCellX] = cellRange(first.minX, first.maxX);
+        const [minCellY, maxCellY] = cellRange(first.minY, first.maxY);
+        const candidateIndices = new Set();
+        candidateLoop: for (let y = minCellY; y <= maxCellY; y++) {
+            for (let x = minCellX; x <= maxCellX; x++) {
+                for (const index of segmentCells.get(`${x}:${y}`) || []) {
+                    candidateIndices.add(index);
+                    if (candidateIndices.size >= maxPairChecks) break candidateLoop;
+                }
+            }
+        }
+        for (const index of candidateIndices) {
+            if (++pairChecks > maxPairChecks) break segmentLoop;
+            const second = secondSegments[index];
+            if (second.maxX < first.minX || second.minY > first.maxY || second.maxY < first.minY) continue;
+            const rX = first.b.x - first.a.x, rY = first.b.y - first.a.y;
+            const sX = second.b.x - second.a.x, sY = second.b.y - second.a.y;
+            const denominator = rX * sY - rY * sX;
+            if (Math.abs(denominator) < 1e-8) continue;
+            const cX = second.a.x - first.a.x, cY = second.a.y - first.a.y;
+            const t = (cX * sY - cY * sX) / denominator;
+            const u = (cX * rY - cY * rX) / denominator;
+            if (t < -1e-6 || t > 1 + 1e-6 || u < -1e-6 || u > 1 + 1e-6) continue;
+            const point = { x: first.a.x + t * rX, y: first.a.y + t * rY };
+            if (isDuplicatePoint(point)) continue;
+            intersections.push(point);
+            if (intersections.length >= maxIntersectionPoints) break segmentLoop;
+        }
+    }
+    return intersections;
 }
 
 function drawRun(ctx, run, originX, baselineY, scaleX, scaleY, fill, layer, outline = null) {
@@ -321,16 +489,29 @@ function renderWeave(ctx, options) {
     const arRecord = loadedFonts.get(arFont);
     const enScale = enSize / enRecord.upem;
     const arScale = arSize / arRecord.upem;
-    const baselineOffset = (record, scale) => ((record.extents.ascender + record.extents.descender) / 2) * scale;
-    const enBaseline = cy + baselineOffset(enRecord, enScale);
-    const arFirstY = arabicRuns.length > 1 ? arCy - ((arabicRuns.length - 1) * arLineHeight) / 2 : arCy;
+    const englishGlyphBounds = combineBounds(englishLetters.map(({ run }) => glyphRunBounds(run)));
+    const arabicLineBounds = arabicRuns.map(glyphRunBounds);
+    const arabicGlyphBounds = combineBounds(arabicLineBounds);
+    const enCenterY = Number.isFinite(englishGlyphBounds.minY + englishGlyphBounds.maxY)
+        ? (englishGlyphBounds.minY + englishGlyphBounds.maxY) / 2
+        : (enRecord.extents.ascender + enRecord.extents.descender) / 2;
+    const enBaseline = cy + enCenterY * enScale;
+    const englishGlyphHeight = Math.max(1, (englishGlyphBounds.maxY - englishGlyphBounds.minY) * enScale);
+    const arabicGlyphHeight = Math.max(1,
+        (arabicGlyphBounds.maxY - arabicGlyphBounds.minY) * arScale + Math.max(0, arabicRuns.length - 1) * arLineHeight);
+    // Keep Arabic's natural proportions, but prevent unusually tall glyph
+    // bounds (especially Naskh marks) from overwhelming the Latin structure.
+    const arabicFit = Math.min(1, (englishGlyphHeight * 1.55) / arabicGlyphHeight);
+    const fittedArabicScale = arScale * arabicFit;
+    const fittedLineHeight = arLineHeight * arabicFit;
+    const arFirstY = arabicRuns.length > 1 ? arCy - ((arabicRuns.length - 1) * fittedLineHeight) / 2 : arCy;
 
     const arabicLayouts = arabicRuns.map((run, index) => {
-        const naturalWidth = run.width * arScale;
-        const xScale = naturalWidth > maxArW ? (maxArW / Math.max(1, run.width)) : arScale;
+        const naturalWidth = run.width * fittedArabicScale;
+        const xScale = naturalWidth > maxArW ? (maxArW / Math.max(1, run.width)) : fittedArabicScale;
         const width = run.width * xScale;
-        const baseline = arFirstY + index * arLineHeight + baselineOffset(arRecord, arScale);
-        return { run, x: cx - width / 2, baseline, xScale, yScale: arScale, width };
+        const baseline = arFirstY + index * fittedLineHeight + arabicLineBounds[index].centerY * fittedArabicScale;
+        return { run, x: cx - width / 2, baseline, xScale, yScale: fittedArabicScale, width };
     });
 
     const englishLeft = Math.min(...englishLetters.map(({ box }) => box.x));
@@ -375,6 +556,9 @@ function renderWeave(ctx, options) {
         const originX = box.centerX - (run.width * enScale) / 2;
         drawRun(englishCtx, run, originX, enBaseline, enScale, enScale, enColor, 'body');
     }
+    const arabicOutlineSegments = arabicLayouts.flatMap((layout) => flattenRunOutline(
+        layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale,
+    ));
 
     // Measure real path overlap one Latin glyph at a time. Marks have their own
     // layer, so a dot crossing cannot affect the stroke crossing sequence.
@@ -394,6 +578,10 @@ function renderWeave(ctx, options) {
         const localX = left - x0;
         const cropWidth = right - left;
         const letterPixels = letterCtx.getImageData(localX, 0, cropWidth, height).data;
+        const englishOutlineSegments = flattenRunOutline(run, originX, enBaseline, enScale, enScale);
+        const localArabicSegments = arabicOutlineSegments.filter((segment) =>
+            segment.maxX >= left && segment.minX <= right && segment.maxY >= y0 && segment.minY <= y1);
+        const outlineIntersections = intersectOutlineSegments(localArabicSegments, englishOutlineSegments);
         const overlapMask = new Uint8Array(cropWidth * height);
         let overlap = 0;
         for (let row = 0; row < height; row++) {
@@ -411,10 +599,15 @@ function renderWeave(ctx, options) {
         if (overlap < meaningfulArea) continue;
 
         // Separate disconnected overlap regions inside one Latin glyph. Each
-        // region is an individual crossing event for the depth sequence.
+        // region is an individual crossing event. Flattened outline
+        // intersections anchor its reading-order position geometrically.
         const visited = new Uint8Array(overlapMask.length);
+        const componentLabels = new Uint32Array(overlapMask.length);
+        const componentEvents = [];
+        let nextComponentId = 0;
         for (let start = 0; start < overlapMask.length; start++) {
             if (!overlapMask[start] || visited[start]) continue;
+            const componentId = ++nextComponentId;
             const stack = [start];
             const pixels = [];
             visited[start] = 1;
@@ -422,6 +615,7 @@ function renderWeave(ctx, options) {
             while (stack.length) {
                 const pixel = stack.pop();
                 pixels.push(pixel);
+                componentLabels[pixel] = componentId;
                 const px = pixel % cropWidth, py = Math.floor(pixel / cropWidth);
                 minX = Math.min(minX, px); minY = Math.min(minY, py);
                 maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
@@ -442,8 +636,8 @@ function renderWeave(ctx, options) {
             if (pixels.length < meaningfulArea) continue;
             const sumX = pixels.reduce((sum, pixel) => sum + pixel % cropWidth, 0);
             const sumY = pixels.reduce((sum, pixel) => sum + Math.floor(pixel / cropWidth), 0);
-            intersected.push({
-                box, run, pixels, localX, cropWidth,
+            componentEvents.push({
+                componentId, box, run, pixels, localX, cropWidth, vectorPoints: [],
                 centerX: left + sumX / pixels.length,
                 centerY: y0 + sumY / pixels.length,
                 bounds: {
@@ -453,6 +647,36 @@ function renderWeave(ctx, options) {
                     height: maxY - minY + 1,
                 },
             });
+        }
+
+        const componentById = new Map(componentEvents.map((event) => [event.componentId, event]));
+        for (const point of outlineIntersections) {
+            const pointX = Math.round(point.x - left), pointY = Math.round(point.y - y0);
+            let nearestId = 0, nearestDistance = Infinity;
+            for (let radius = 0; radius <= 3 && !nearestId; radius++) {
+                for (let dy = -radius; dy <= radius; dy++) {
+                    const y = pointY + dy;
+                    if (y < 0 || y >= height) continue;
+                    for (let dx = -radius; dx <= radius; dx++) {
+                        const x = pointX + dx;
+                        if (x < 0 || x >= cropWidth) continue;
+                        const id = componentLabels[y * cropWidth + x];
+                        if (!id) continue;
+                        const distance = dx * dx + dy * dy;
+                        if (distance < nearestDistance) {
+                            nearestId = id;
+                            nearestDistance = distance;
+                        }
+                    }
+                }
+            }
+            if (nearestId) componentById.get(nearestId)?.vectorPoints.push(point);
+        }
+        for (const event of componentEvents) {
+            if (event.vectorPoints.length) {
+                event.centerX = event.vectorPoints.reduce((sum, point) => sum + point.x, 0) / event.vectorPoints.length;
+            }
+            intersected.push(event);
         }
     }
 

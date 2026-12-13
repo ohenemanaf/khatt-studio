@@ -349,7 +349,7 @@
         state.scale = s.sc || 100;
         state.enSizeScale = typeof s.es === 'number' ? s.es : 100;
         state.arSizeScale = typeof s.as === 'number' ? s.as : 100;
-        state.offsetY = typeof s.o === 'number' ? s.o : 4;
+        state.offsetY = typeof s.o === 'number' ? s.o : -2;
         state.pack = s.pk || 'custom';
         state.packKey = null;
         state.packMeta = (s.m || s.label) ? { label: s.label || 'Shared Design', meaning: s.m || '', status: 'verified' } : null;
@@ -1206,7 +1206,7 @@
                 state.scale = 100;
                 state.enSizeScale = 100;
                 state.arSizeScale = 100;
-                state.offsetY = 4;
+                state.offsetY = -2;
                 document.getElementById('arFontSelect').value = state.arFont;
                 document.getElementById('enFontSelect').value = state.enFont;
                 document.getElementById('scaleSlider').value = state.scale;
