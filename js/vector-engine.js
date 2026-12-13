@@ -197,7 +197,7 @@ function shapeText(family, text, direction) {
     return run;
 }
 
-function drawRun(ctx, run, originX, baselineY, scaleX, scaleY, fill, layer) {
+function drawRun(ctx, run, originX, baselineY, scaleX, scaleY, fill, layer, outline = null) {
     if (!run || !run.glyphs.length) return;
     ctx.save();
     ctx.translate(originX, baselineY);
@@ -212,6 +212,13 @@ function drawRun(ctx, run, originX, baselineY, scaleX, scaleY, fill, layer) {
         if (!path) {
             path = new Path2D(d);
             pathObjectCache.set(d, path);
+        }
+        if (outline) {
+            ctx.strokeStyle = outline.color;
+            ctx.lineWidth = outline.width / Math.max(0.001, (Math.abs(scaleX) + Math.abs(scaleY)) / 2);
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.stroke(path);
         }
         ctx.fill(path);
         ctx.restore();
@@ -260,6 +267,7 @@ function buildSvgMarkup(options, arabicLayouts, englishLetters, frontLetters, en
 <defs><clipPath id="arabic-front-crossings" clipPathUnits="userSpaceOnUse">${crossingClip}</clipPath></defs>
 <g id="arabic-strokes" fill="${arColor}">${arabicBody}</g>
 <g id="english-letterforms" fill="${enColor}">${englishPaths}</g>
+<g id="arabic-front-keyline" fill="none" stroke="${enColor}" stroke-width="30" stroke-linejoin="round" clip-path="url(#arabic-front-crossings)">${arabicBody}</g>
 <g id="arabic-front-layer" fill="${arColor}" clip-path="url(#arabic-front-crossings)">${arabicBody}</g>
 <g id="arabic-dots-and-marks" fill="${arColor}">${arabicMarks}</g>
 </svg>`;
@@ -318,14 +326,16 @@ function renderWeave(ctx, options) {
     const englishLayer = createCanvas(width, height);
     const markLayer = createCanvas(width, height);
     const frontZones = createCanvas(width, height);
+    const frontKeyline = createCanvas(width, height);
     const frontLayer = createCanvas(width, height);
     const letterMask = createCanvas(width, height);
     const bodyCtx = arabicBody.getContext('2d');
     const englishCtx = englishLayer.getContext('2d');
     const marksCtx = markLayer.getContext('2d');
     const zoneCtx = frontZones.getContext('2d');
+    const keylineCtx = frontKeyline.getContext('2d');
     const letterCtx = letterMask.getContext('2d');
-    [bodyCtx, englishCtx, marksCtx, zoneCtx, letterCtx].forEach((layerCtx) => layerCtx.translate(-x0, -y0));
+    [bodyCtx, englishCtx, marksCtx, zoneCtx, keylineCtx, letterCtx].forEach((layerCtx) => layerCtx.translate(-x0, -y0));
 
     for (const layout of arabicLayouts) {
         drawRun(bodyCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arColor, 'body');
@@ -375,6 +385,14 @@ function renderWeave(ctx, options) {
     });
 
     const frontCtx = frontLayer.getContext('2d');
+    for (const layout of arabicLayouts) {
+        drawRun(keylineCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arColor, 'body', {
+            color: enColor,
+            width: Math.max(1.5, arSize * 0.035),
+        });
+    }
+    keylineCtx.globalCompositeOperation = 'destination-in';
+    keylineCtx.drawImage(frontZones, 0, 0);
     frontCtx.drawImage(arabicBody, 0, 0);
     frontCtx.globalCompositeOperation = 'destination-in';
     frontCtx.drawImage(englishLayer, 0, 0);
@@ -383,6 +401,7 @@ function renderWeave(ctx, options) {
 
     ctx.drawImage(arabicBody, x0, y0);
     ctx.drawImage(englishLayer, x0, y0);
+    ctx.drawImage(frontKeyline, x0, y0);
     ctx.drawImage(frontLayer, x0, y0);
     ctx.drawImage(markLayer, x0, y0);
     latestSvgMarkup = buildSvgMarkup(options, arabicLayouts, englishLetters, frontLetters, enBaseline, enScale);
