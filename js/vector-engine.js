@@ -16,6 +16,8 @@ const shapedRunCache = new Map();
 const pathObjectCache = new Map();
 const failedFonts = new Set();
 let latestSvgMarkup = null;
+let lastRenderMode = 'idle';
+let lastRenderError = '';
 
 async function loadFont(family) {
     if (loadedFonts.has(family)) return loadedFonts.get(family);
@@ -116,7 +118,7 @@ function measureContour(commands) {
     return { width, height, bboxArea: width * height, areaSign: Math.sign(signedArea) };
 }
 
-function contourParts(font, glyphId, upem, extractDetachedMarks) {
+function contourParts(font, face, glyphId, upem, extractDetachedMarks) {
     const cacheKey = `${font.ptr}:${glyphId}`;
     if (outlineCache.has(cacheKey)) return outlineCache.get(cacheKey);
 
@@ -132,7 +134,7 @@ function contourParts(font, glyphId, upem, extractDetachedMarks) {
     }
     if (contour.length) contours.push(contour);
 
-    const isMarkGlyph = font.getGlyphClass(glyphId) === hb.GlyphClass.MARK;
+    const isMarkGlyph = face.getGlyphClass(glyphId) === hb.GlyphClass.MARK;
     const contourMetrics = contours.map(measureContour);
     const mainContourSign = contourMetrics.reduce((largest, metric) => metric.bboxArea > largest.bboxArea ? metric : largest, { bboxArea: 0, areaSign: 0 }).areaSign;
     const bodyContours = [];
@@ -181,7 +183,7 @@ function shapeText(family, text, direction) {
             y: penY + info.yOffset,
             advanceX: info.xAdvance,
             advanceY: info.yAdvance,
-            contours: contourParts(record.font, info.codepoint, record.upem, record.spec.script === 'Arab'),
+            contours: contourParts(record.font, record.face, info.codepoint, record.upem, record.spec.script === 'Arab'),
             extents: record.font.glyphExtents(info.codepoint),
         };
         penX += info.xAdvance;
@@ -220,7 +222,7 @@ function drawRun(ctx, run, originX, baselineY, scaleX, scaleY, fill, layer, outl
             ctx.lineCap = 'round';
             ctx.stroke(path);
         }
-        ctx.fill(path);
+        if (!outline?.strokeOnly) ctx.fill(path);
         ctx.restore();
     }
     ctx.restore();
@@ -243,7 +245,7 @@ function svgGlyphGroup(run, originX, baselineY, scaleX, scaleY, layer, groupId) 
     return `<g${groupId ? ` id="${groupId}"` : ''} transform="translate(${originX} ${baselineY}) scale(${scaleX} ${-scaleY})">${glyphPaths}</g>`;
 }
 
-function buildSvgMarkup(options, arabicLayouts, englishLetters, frontLetters, enBaseline, enScale) {
+function buildSvgMarkup(options, arabicLayouts, englishLetters, crossingEvents, enBaseline, enScale) {
     const { W, H, enFont, arFont, enColor, arColor } = options;
     const arabicUpem = arabicLayouts[0]?.run.upem || 1000;
     const keylineWidth = Math.max(1, arabicUpem * 0.035);
@@ -257,26 +259,47 @@ function buildSvgMarkup(options, arabicLayouts, englishLetters, frontLetters, en
         const x = box.centerX - (run.width * enScale) / 2;
         return svgGlyphGroup(run, x, enBaseline, enScale, enScale, 'body', `english-letter-${index}`);
     }).join('');
-    const crossingClip = frontLetters.map(({ box, run }, index) => {
+    const frontEvents = crossingEvents.filter((_, index) => index % 2 === 0);
+    const backEvents = crossingEvents.filter((_, index) => index % 2 !== 0);
+    const crossingDefs = frontEvents.map(({ box, run, bounds }, index) => {
         const x = box.centerX - (run.width * enScale) / 2;
-        return svgGlyphGroup(run, x, enBaseline, enScale, enScale, 'body', `front-crossing-${index}`);
+        const letterClip = svgGlyphGroup(run, x, enBaseline, enScale, enScale, 'body', null);
+        const rect = `<rect x="${bounds.x}" y="${bounds.y}" width="${bounds.width}" height="${bounds.height}"/>`;
+        const pad = options.arSize * 0.035;
+        const haloRect = `<rect x="${bounds.x - pad}" y="${bounds.y - pad}" width="${bounds.width + pad * 2}" height="${bounds.height + pad * 2}"/>`;
+        return `<clipPath id="front-letter-${index}" clipPathUnits="userSpaceOnUse">${letterClip}</clipPath><clipPath id="front-window-${index}" clipPathUnits="userSpaceOnUse">${rect}</clipPath><clipPath id="front-keyline-window-${index}" clipPathUnits="userSpaceOnUse">${haloRect}</clipPath>`;
     }).join('');
+    const backWindows = backEvents.map(({ bounds }, index) => {
+        const pad = options.arSize * 0.035;
+        return `<clipPath id="back-window-${index}" clipPathUnits="userSpaceOnUse"><rect x="${bounds.x - pad}" y="${bounds.y - pad}" width="${bounds.width + pad * 2}" height="${bounds.height + pad * 2}"/></clipPath>`;
+    }).join('');
+    const backLetterOutlines = backEvents.map(({ box, run }, index) => {
+        const x = box.centerX - (run.width * enScale) / 2;
+        const strokeWidth = (options.arSize * 0.07) / Math.max(0.001, enScale);
+        const paths = svgGlyphGroup(run, x, enBaseline, enScale, enScale, 'body', null);
+        return `<g clip-path="url(#back-window-${index})" fill="black" stroke="black" stroke-width="${strokeWidth}" stroke-linejoin="round">${paths}</g>`;
+    }).join('');
+    const underpassMask = `<mask id="arabic-underpass-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" style="mask-type:luminance"><rect width="${W}" height="${H}" fill="white"/>${backLetterOutlines}</mask>`;
+    const frontKeyline = frontEvents.map((_, index) => `<g clip-path="url(#front-letter-${index})"><g clip-path="url(#front-keyline-window-${index})">${arabicBody}</g></g>`).join('');
+    const frontArabic = frontEvents.map((_, index) => `<g clip-path="url(#front-letter-${index})"><g clip-path="url(#front-window-${index})">${arabicBody}</g></g>`).join('');
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="art-title art-description">
 <title id="art-title">Arabic and English interwoven lettering</title>
 <desc id="art-description">Transparent vector artwork. Arabic strokes weave in front of and behind the English letters; Arabic marks are on top.</desc>
 <metadata>Arabic typeface: ${arFont}; Latin typeface: ${enFont}. Glyphs are converted to editable paths.</metadata>
-<defs><clipPath id="arabic-front-crossings" clipPathUnits="userSpaceOnUse">${crossingClip}</clipPath></defs>
-<g id="arabic-strokes" fill="${arColor}">${arabicBody}</g>
+<defs>${crossingDefs}${backWindows}${underpassMask}</defs>
+<g id="arabic-strokes" fill="${arColor}" mask="url(#arabic-underpass-mask)">${arabicBody}</g>
 <g id="english-letterforms" fill="${enColor}">${englishPaths}</g>
-<g id="arabic-front-keyline" fill="none" stroke="${enColor}" stroke-width="${keylineWidth}" stroke-linejoin="round" clip-path="url(#arabic-front-crossings)">${arabicBody}</g>
-<g id="arabic-front-layer" fill="${arColor}" clip-path="url(#arabic-front-crossings)">${arabicBody}</g>
+<g id="arabic-front-keyline" fill="none" stroke="${enColor}" stroke-width="${keylineWidth}" stroke-linejoin="round">${frontKeyline}</g>
+<g id="arabic-front-layer" fill="${arColor}">${frontArabic}</g>
 <g id="arabic-dots-and-marks" fill="${arColor}">${arabicMarks}</g>
 </svg>`;
 }
 
 function renderWeave(ctx, options) {
     latestSvgMarkup = null;
+    lastRenderMode = 'fallback';
+    lastRenderError = '';
     const {
         W, H, cx, cy, arCy, enSize, arSize, arLines, arLineHeight,
         letterBoxes, enFont, arFont, enColor, arColor, maxArW,
@@ -289,6 +312,7 @@ function renderWeave(ctx, options) {
         arabicRuns = arLines.map((line) => shapeText(arFont, line, 'rtl'));
         englishLetters = letterBoxes.filter((box) => !box.isSpace).map((box) => ({ box, run: shapeText(enFont, box.char, 'ltr') }));
     } catch (error) {
+        lastRenderError = error.message || String(error);
         console.warn('Could not outline this text; using the canvas renderer.', error);
         return false;
     }
@@ -328,16 +352,20 @@ function renderWeave(ctx, options) {
     const englishLayer = createCanvas(width, height);
     const markLayer = createCanvas(width, height);
     const frontZones = createCanvas(width, height);
+    const keylineZones = createCanvas(width, height);
     const frontKeyline = createCanvas(width, height);
+    const backZones = createCanvas(width, height);
     const frontLayer = createCanvas(width, height);
     const letterMask = createCanvas(width, height);
     const bodyCtx = arabicBody.getContext('2d');
     const englishCtx = englishLayer.getContext('2d');
     const marksCtx = markLayer.getContext('2d');
     const zoneCtx = frontZones.getContext('2d');
+    const keylineZoneCtx = keylineZones.getContext('2d');
     const keylineCtx = frontKeyline.getContext('2d');
+    const backZoneCtx = backZones.getContext('2d');
     const letterCtx = letterMask.getContext('2d');
-    [bodyCtx, englishCtx, marksCtx, zoneCtx, keylineCtx, letterCtx].forEach((layerCtx) => layerCtx.translate(-x0, -y0));
+    [bodyCtx, englishCtx, marksCtx, zoneCtx, keylineZoneCtx, keylineCtx, backZoneCtx, letterCtx].forEach((layerCtx) => layerCtx.translate(-x0, -y0));
 
     for (const layout of arabicLayouts) {
         drawRun(bodyCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arColor, 'body');
@@ -366,24 +394,102 @@ function renderWeave(ctx, options) {
         const localX = left - x0;
         const cropWidth = right - left;
         const letterPixels = letterCtx.getImageData(localX, 0, cropWidth, height).data;
+        const overlapMask = new Uint8Array(cropWidth * height);
         let overlap = 0;
-        for (let pixel = 0; pixel < arabicPixels.length / 4; pixel++) {
-            const alphaIndex = pixel * 4 + 3;
-            const x = pixel % width;
-            if (x < localX || x >= localX + cropWidth) continue;
-            const letterAlpha = letterPixels[(Math.floor(pixel / width) * cropWidth + x - localX) * 4 + 3];
-            if (arabicPixels[alphaIndex] > 64 && letterAlpha > 64) overlap++;
+        for (let row = 0; row < height; row++) {
+            for (let col = 0; col < cropWidth; col++) {
+                const localPixel = row * cropWidth + col;
+                const globalAlpha = (row * width + localX + col) * 4 + 3;
+                const letterAlpha = localPixel * 4 + 3;
+                if (arabicPixels[globalAlpha] > 64 && letterPixels[letterAlpha] > 64) {
+                    overlapMask[localPixel] = 1;
+                    overlap++;
+                }
+            }
         }
         const meaningfulArea = Math.max(5, Math.floor(arSize * enSize * 0.00006));
-        if (overlap >= meaningfulArea) intersected.push({ box, run });
+        if (overlap < meaningfulArea) continue;
+
+        // Separate disconnected overlap regions inside one Latin glyph. Each
+        // region is an individual crossing event for the depth sequence.
+        const visited = new Uint8Array(overlapMask.length);
+        for (let start = 0; start < overlapMask.length; start++) {
+            if (!overlapMask[start] || visited[start]) continue;
+            const stack = [start];
+            const pixels = [];
+            visited[start] = 1;
+            let minX = cropWidth, minY = height, maxX = -1, maxY = -1;
+            while (stack.length) {
+                const pixel = stack.pop();
+                pixels.push(pixel);
+                const px = pixel % cropWidth, py = Math.floor(pixel / cropWidth);
+                minX = Math.min(minX, px); minY = Math.min(minY, py);
+                maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
+                for (let dy = -1; dy <= 1; dy++) {
+                    const ny = py + dy;
+                    if (ny < 0 || ny >= height) continue;
+                    for (let dx = -1; dx <= 1; dx++) {
+                        if (dx === 0 && dy === 0) continue;
+                        const nx = px + dx;
+                        if (nx < 0 || nx >= cropWidth) continue;
+                        const next = ny * cropWidth + nx;
+                        if (!overlapMask[next] || visited[next]) continue;
+                        visited[next] = 1;
+                        stack.push(next);
+                    }
+                }
+            }
+            if (pixels.length < meaningfulArea) continue;
+            const sumX = pixels.reduce((sum, pixel) => sum + pixel % cropWidth, 0);
+            const sumY = pixels.reduce((sum, pixel) => sum + Math.floor(pixel / cropWidth), 0);
+            intersected.push({
+                box, run, pixels, localX, cropWidth,
+                centerX: left + sumX / pixels.length,
+                centerY: y0 + sumY / pixels.length,
+                bounds: {
+                    x: left + minX,
+                    y: y0 + minY,
+                    width: maxX - minX + 1,
+                    height: maxY - minY + 1,
+                },
+            });
+        }
     }
 
-    intersected.sort((a, b) => b.box.centerX - a.box.centerX);
-    const frontLetters = intersected.filter((_, crossingIndex) => crossingIndex % 2 === 0);
-    intersected.forEach(({ box, run }, crossingIndex) => {
-        if (crossingIndex % 2 !== 0) return; // Z(i)=(-1)^i; even indices are FRONT.
+    intersected.sort((a, b) => b.centerX - a.centerX || a.centerY - b.centerY);
+    const frontZonePixels = zoneCtx.createImageData(width, height);
+    intersected.forEach(({ pixels, localX, cropWidth }, crossingIndex) => {
+        if (crossingIndex % 2 !== 0) return; // First, third, fifth overlap regions are FRONT.
+        for (const pixel of pixels) {
+            const x = localX + pixel % cropWidth;
+            const y = Math.floor(pixel / cropWidth);
+            frontZonePixels.data[(y * width + x) * 4 + 3] = 255;
+        }
+    });
+    zoneCtx.putImageData(frontZonePixels, 0, 0);
+    const keylinePad = Math.max(2, arSize * 0.035);
+    intersected.forEach(({ box, run, bounds }, crossingIndex) => {
         const originX = box.centerX - (run.width * enScale) / 2;
-        drawRun(zoneCtx, run, originX, enBaseline, enScale, enScale, '#fff', 'body');
+        if (crossingIndex % 2 === 0) {
+            keylineZoneCtx.save();
+            keylineZoneCtx.beginPath();
+            keylineZoneCtx.rect(bounds.x - x0 - keylinePad, bounds.y - y0 - keylinePad,
+                bounds.width + keylinePad * 2, bounds.height + keylinePad * 2);
+            keylineZoneCtx.clip();
+            drawRun(keylineZoneCtx, run, originX, enBaseline, enScale, enScale, '#fff', 'body');
+            keylineZoneCtx.restore();
+        } else {
+            backZoneCtx.save();
+            backZoneCtx.beginPath();
+            backZoneCtx.rect(bounds.x - x0 - keylinePad, bounds.y - y0 - keylinePad,
+                bounds.width + keylinePad * 2, bounds.height + keylinePad * 2);
+            backZoneCtx.clip();
+            drawRun(backZoneCtx, run, originX, enBaseline, enScale, enScale, '#fff', 'body', {
+                color: '#fff',
+                width: keylinePad * 2,
+            });
+            backZoneCtx.restore();
+        }
     });
 
     const frontCtx = frontLayer.getContext('2d');
@@ -391,22 +497,36 @@ function renderWeave(ctx, options) {
         drawRun(keylineCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arColor, 'body', {
             color: enColor,
             width: Math.max(1.5, arSize * 0.035),
+            strokeOnly: true,
         });
     }
     keylineCtx.globalCompositeOperation = 'destination-in';
-    keylineCtx.drawImage(frontZones, 0, 0);
+    keylineCtx.drawImage(englishLayer, 0, 0);
+    keylineCtx.globalCompositeOperation = 'destination-in';
+    keylineCtx.drawImage(keylineZones, 0, 0);
     frontCtx.drawImage(arabicBody, 0, 0);
     frontCtx.globalCompositeOperation = 'destination-in';
     frontCtx.drawImage(englishLayer, 0, 0);
     frontCtx.globalCompositeOperation = 'destination-in';
     frontCtx.drawImage(frontZones, 0, 0);
 
+    // At BACK crossings, cut a narrow breathing gap around the local English
+    // glyph region. The wallpaper/background already painted on the main
+    // canvas shows through; the independent Arabic mark layer is unaffected.
+    const bodyEraseCtx = arabicBody.getContext('2d');
+    bodyEraseCtx.save();
+    bodyEraseCtx.setTransform(1, 0, 0, 1, 0, 0);
+    bodyEraseCtx.globalCompositeOperation = 'destination-out';
+    bodyEraseCtx.drawImage(backZones, 0, 0);
+    bodyEraseCtx.restore();
+
     ctx.drawImage(arabicBody, x0, y0);
     ctx.drawImage(englishLayer, x0, y0);
     ctx.drawImage(frontKeyline, x0, y0);
     ctx.drawImage(frontLayer, x0, y0);
     ctx.drawImage(markLayer, x0, y0);
-    latestSvgMarkup = buildSvgMarkup(options, arabicLayouts, englishLetters, frontLetters, enBaseline, enScale);
+    latestSvgMarkup = buildSvgMarkup(options, arabicLayouts, englishLetters, intersected, enBaseline, enScale);
+    lastRenderMode = 'active';
     return true;
 }
 
@@ -418,6 +538,7 @@ const engine = {
     loadPair,
     renderWeave,
     getLatestSvg: () => latestSvgMarkup,
+    getLastRenderStatus: () => ({ mode: lastRenderMode, error: lastRenderError }),
 };
 
 window.KhattVectorEngine = engine;

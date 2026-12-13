@@ -66,6 +66,7 @@
             previewCanvas.style.width = `${width}px`;
             previewCanvas.style.height = `${height}px`;
             renderWallpaperToCanvas(previewCanvas, width, height, dpr, state.showClock);
+            updateVectorStatus();
 
             const modal = document.getElementById('fullscreenModal');
             if (modal && modal.classList.contains('open')) {
@@ -942,10 +943,27 @@
         }
         if (vector.hasFont(state.arFont) && vector.hasFont(state.enFont)) {
             const weaveReady = ['through-weave', 'alternating'].includes(state.weave);
-            status.dataset.state = 'ready';
-            status.lastElementChild.textContent = weaveReady
-                ? 'Vector path weave active for this font pair'
-                : 'Vector fonts ready · choose a weave style to activate';
+            if (!weaveReady) {
+                status.dataset.state = 'ready';
+                status.lastElementChild.textContent = 'Vector fonts ready · choose a weave style to activate';
+                return;
+            }
+            if (!(state.enText || '').trim() || !(state.arBaseText || '').trim()) {
+                status.dataset.state = 'ready';
+                status.lastElementChild.textContent = 'Enter both names to preview the outline weave';
+                return;
+            }
+            const renderStatus = vector.getLastRenderStatus?.();
+            if (renderStatus?.mode === 'active') {
+                status.dataset.state = 'ready';
+                status.lastElementChild.textContent = 'Outline weave active for this preview';
+            } else if (renderStatus?.mode === 'fallback') {
+                status.dataset.state = 'fallback';
+                status.lastElementChild.textContent = 'Canvas fallback active for this text and font pair';
+            } else {
+                status.dataset.state = 'loading';
+                status.lastElementChild.textContent = 'Preparing vector preview…';
+            }
             return;
         }
         if (!vector.supportsPair(state.arFont, state.enFont)) {
