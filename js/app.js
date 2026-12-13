@@ -319,6 +319,7 @@
         document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
         document.getElementById('arFontSelect').value = state.arFont;
         document.getElementById('enFontSelect').value = state.enFont;
+        syncFontPairingButtons();
 
         document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
             const selected = btn.dataset.weave === state.weave;
@@ -648,6 +649,7 @@
         document.getElementById('kashidaVal').textContent = `${preset.kashida}%`;
         document.getElementById('arFontSelect').value = preset.arFont;
         document.getElementById('enFontSelect').value = preset.enFont;
+        syncFontPairingButtons();
         setKashidaLock(false);
 
         document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
@@ -690,6 +692,7 @@
         document.getElementById('kashidaSlider').value = state.kashida;
         document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
         document.getElementById('arFontSelect').value = state.arFont;
+        syncFontPairingButtons();
         setKashidaLock(pack === 'names99' || pack === 'verses');
 
         document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
@@ -866,6 +869,14 @@
             ensureFontLoaded(enWeight, state.enFont),
             ensureFontLoaded(arWeight, state.arFont),
         ]).then(() => true);
+    }
+
+    function syncFontPairingButtons() {
+        document.querySelectorAll('#fontPairingGrid .font-pair-button').forEach((btn) => {
+            const selected = btn.dataset.arFont === state.arFont && btn.dataset.enFont === state.enFont;
+            btn.classList.toggle('active', selected);
+            btn.setAttribute('aria-pressed', String(selected));
+        });
     }
 
     // 13. Bootstrap & Event Wiring
@@ -1054,17 +1065,31 @@
                 document.getElementById('arSizeVal').textContent = '100%';
                 document.getElementById('offsetSlider').value = state.offsetY;
                 document.getElementById('offsetVal').textContent = '+4%';
+                syncFontPairingButtons();
                 preloadCanvasFonts().then(renderLivePreview);
+            });
+
+            document.querySelectorAll('#fontPairingGrid .font-pair-button').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.arFont = btn.dataset.arFont;
+                    state.enFont = btn.dataset.enFont;
+                    document.getElementById('arFontSelect').value = state.arFont;
+                    document.getElementById('enFontSelect').value = state.enFont;
+                    syncFontPairingButtons();
+                    preloadCanvasFonts().then(renderLivePreview);
+                });
             });
 
             // Font Selectors
             document.getElementById('arFontSelect').addEventListener('change', (e) => {
                 state.arFont = e.target.value;
+                syncFontPairingButtons();
                 preloadCanvasFonts().then(renderLivePreview);
             });
 
             document.getElementById('enFontSelect').addEventListener('change', (e) => {
                 state.enFont = e.target.value;
+                syncFontPairingButtons();
                 preloadCanvasFonts().then(renderLivePreview);
             });
 
