@@ -245,6 +245,8 @@ function svgGlyphGroup(run, originX, baselineY, scaleX, scaleY, layer, groupId) 
 
 function buildSvgMarkup(options, arabicLayouts, englishLetters, frontLetters, enBaseline, enScale) {
     const { W, H, enFont, arFont, enColor, arColor } = options;
+    const arabicUpem = arabicLayouts[0]?.run.upem || 1000;
+    const keylineWidth = Math.max(1, arabicUpem * 0.035);
     const arabicBody = arabicLayouts.map((layout) => svgGlyphGroup(
         layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, 'body', null,
     )).join('');
@@ -267,7 +269,7 @@ function buildSvgMarkup(options, arabicLayouts, englishLetters, frontLetters, en
 <defs><clipPath id="arabic-front-crossings" clipPathUnits="userSpaceOnUse">${crossingClip}</clipPath></defs>
 <g id="arabic-strokes" fill="${arColor}">${arabicBody}</g>
 <g id="english-letterforms" fill="${enColor}">${englishPaths}</g>
-<g id="arabic-front-keyline" fill="none" stroke="${enColor}" stroke-width="30" stroke-linejoin="round" clip-path="url(#arabic-front-crossings)">${arabicBody}</g>
+<g id="arabic-front-keyline" fill="none" stroke="${enColor}" stroke-width="${keylineWidth}" stroke-linejoin="round" clip-path="url(#arabic-front-crossings)">${arabicBody}</g>
 <g id="arabic-front-layer" fill="${arColor}" clip-path="url(#arabic-front-crossings)">${arabicBody}</g>
 <g id="arabic-dots-and-marks" fill="${arColor}">${arabicMarks}</g>
 </svg>`;
