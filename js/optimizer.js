@@ -119,7 +119,7 @@
                 id: 'crisp-contrast',
                 label: 'Crisp Halo',
                 weave: pick(['knockout', 'arabic-front']),
-                arFont: pick(['Amiri', 'Katibeh', 'Aref Ruqaa', 'Gulzar', 'Noto Kufi Arabic']),
+                arFont: pick(['Amiri', 'Aref Ruqaa', 'Gulzar', 'Noto Kufi Arabic']),
                 enFont: pick(['Montserrat', 'Playfair Display', 'Bebas Neue']),
                 enSizeScale: randInt(100, 120),
                 arSizeScale: randInt(95, 115),
