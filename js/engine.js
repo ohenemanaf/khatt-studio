@@ -245,6 +245,32 @@ function shadeHex(hex, amt) {
 }
 
 function drawBackdrop(ctx, W, H) {
+    if (state.bgStyle === 'parchment') {
+        const g = ctx.createRadialGradient(W * 0.48, H * 0.44, Math.min(W, H) * 0.08, W * 0.5, H * 0.5, Math.max(W, H) * 0.85);
+        g.addColorStop(0, shadeHex(state.bgColor, 0.22));
+        g.addColorStop(0.55, state.bgColor);
+        g.addColorStop(1, shadeHex(state.bgColor, -0.22));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle warm mottled washes & manuscript paper fibers (deterministic)
+        ctx.save();
+        const dots = 56;
+        for (let i = 0; i < dots; i++) {
+            const s1 = Math.sin(i * 12.9898) * 43758.5453;
+            const s2 = Math.sin(i * 78.233) * 19341.123;
+            const rx = (s1 - Math.floor(s1)) * W;
+            const ry = (s2 - Math.floor(s2)) * H;
+            const rad = Math.max(W, H) * (0.04 + (i % 5) * 0.015);
+            const cloud = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
+            cloud.addColorStop(0, i % 2 === 0 ? 'rgba(139, 98, 42, 0.032)' : 'rgba(255, 250, 238, 0.045)');
+            cloud.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = cloud;
+            ctx.fillRect(rx - rad, ry - rad, rad * 2, rad * 2);
+        }
+        ctx.restore();
+        return;
+    }
     if (state.bgStyle === 'radial') {
         const g = ctx.createRadialGradient(W * 0.5, H * 0.3, Math.min(W, H) * 0.08, W * 0.5, H * 0.55, Math.max(W, H) * 0.8);
         g.addColorStop(0, shadeHex(state.bgColor, 0.18));
@@ -260,6 +286,114 @@ function drawBackdrop(ctx, W, H) {
         ctx.fillStyle = state.bgColor;
     }
     ctx.fillRect(0, 0, W, H);
+}
+
+function getArabicInkFill(ctx, arCx, arCy, spanW, arSize) {
+    if (state.arInkStyle === 'gold-leaf') {
+        const g = ctx.createLinearGradient(arCx - spanW * 0.45, arCy - arSize * 0.7, arCx + spanW * 0.45, arCy + arSize * 0.7);
+        g.addColorStop(0, '#F5DF89');
+        g.addColorStop(0.28, '#C8922A');
+        g.addColorStop(0.52, '#7B520E');
+        g.addColorStop(0.76, '#E4BE55');
+        g.addColorStop(1, '#986917');
+        return g;
+    }
+    if (state.arInkStyle === 'burnished-bronze') {
+        const g = ctx.createLinearGradient(arCx - spanW * 0.45, arCy - arSize * 0.7, arCx + spanW * 0.45, arCy + arSize * 0.7);
+        g.addColorStop(0, '#E6B98A');
+        g.addColorStop(0.35, '#9B5624');
+        g.addColorStop(0.68, '#53280B');
+        g.addColorStop(1, '#B87138');
+        return g;
+    }
+    return state.arColor;
+}
+
+/**
+ * Draws classical Thuluth-inspired calligraphic ornaments (Qalam strokes, nuqta diamonds,
+ * sukoon rings, and subtle maddah crescents) in negative-space pockets around the Arabic text.
+ */
+function drawCalligraphicOrnaments(ctx, arCx, arCy, arWidth, arBlockH, arSize, inkFill, arAngleRad) {
+    if (!state.calligraphicOrnaments || !arWidth) return;
+    const span = Math.max(arWidth, arSize * 1.4);
+    const u = Math.max(3, arSize * 0.055);
+    const topBandY = arCy - Math.max(arBlockH * 0.56, arSize * 0.58);
+    const botBandY = arCy + Math.max(arBlockH * 0.54, arSize * 0.54);
+
+    ctx.save();
+    if (arAngleRad) {
+        ctx.translate(arCx, arCy);
+        ctx.rotate(arAngleRad);
+        ctx.translate(-arCx, -arCy);
+    }
+    ctx.fillStyle = inkFill;
+    ctx.strokeStyle = inkFill;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const drawQalamStroke = (x, y, len, angle = -0.58, thickness = u * 0.38) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(-len * 0.5, -thickness * 0.25);
+        ctx.quadraticCurveTo(0, -thickness * 0.65, len * 0.5, 0);
+        ctx.quadraticCurveTo(0, thickness * 0.55, -len * 0.5, thickness * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    };
+
+    const drawNuqta = (x, y, size = u * 0.42) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-size / 2, -size / 2, size, size);
+        ctx.restore();
+    };
+
+    const drawSukoon = (x, y, rad = u * 0.45) => {
+        ctx.beginPath();
+        ctx.lineWidth = Math.max(1.2, u * 0.22);
+        ctx.arc(x, y, rad, 0.4, Math.PI * 2 - 0.15);
+        ctx.stroke();
+    };
+
+    const drawMaddah = (x, y, w = u * 2.2) => {
+        ctx.beginPath();
+        ctx.lineWidth = Math.max(1.4, u * 0.28);
+        ctx.moveTo(x - w * 0.5, y + u * 0.2);
+        ctx.bezierCurveTo(x - w * 0.2, y - u * 0.45, x + w * 0.2, y + u * 0.45, x + w * 0.5, y - u * 0.2);
+        ctx.stroke();
+    };
+
+    const drawCrescentFlourish = (x, y, w = u * 2.4, flip = 1) => {
+        ctx.beginPath();
+        ctx.lineWidth = Math.max(1.2, u * 0.22);
+        ctx.moveTo(x - w * 0.5, y);
+        ctx.quadraticCurveTo(x, y + flip * u * 0.75, x + w * 0.5, y - flip * u * 0.1);
+        ctx.stroke();
+    };
+
+    // Upper pocket ornaments (balanced across the Arabic span)
+    drawMaddah(arCx, topBandY - u * 0.4, u * 2.4);
+    drawQalamStroke(arCx - span * 0.28, topBandY + u * 0.2, u * 1.9, -0.52);
+    drawSukoon(arCx + span * 0.26, topBandY + u * 0.15, u * 0.42);
+    drawNuqta(arCx - span * 0.12, topBandY - u * 0.7, u * 0.36);
+    drawNuqta(arCx + span * 0.13, topBandY - u * 0.55, u * 0.34);
+
+    // Lower pocket ornaments
+    drawCrescentFlourish(arCx, botBandY + u * 0.45, u * 2.8, 1);
+    drawQalamStroke(arCx + span * 0.25, botBandY + u * 0.25, u * 1.7, -0.56);
+    drawSukoon(arCx - span * 0.24, botBandY + u * 0.3, u * 0.38);
+
+    // Side finial nuqta accents for grand framed balance
+    if (span > arSize * 2.2) {
+        drawQalamStroke(arCx + span * 0.44, topBandY + u * 0.5, u * 1.4, -0.62);
+        drawQalamStroke(arCx - span * 0.44, botBandY - u * 0.1, u * 1.4, -0.55);
+    }
+
+    ctx.restore();
 }
 
 function drawIslamicPattern(ctx, W, H, bgLum) {
@@ -713,6 +847,8 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             ctx.restore();
         };
 
+        const arInkFill = getArabicInkFill(ctx, arCx, arCy, Math.max(arWidth, enMetrics.totalW, arSize * 2), arSize);
+
         const drawArabic = (withKnockoutHalo) => {
             if (!arLines.length) return;
             ctx.save();
@@ -743,17 +879,18 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 }
             }
 
-            ctx.fillStyle = state.arColor;
+            ctx.fillStyle = arInkFill;
             arLines.forEach((line, idx) => {
                 ctx.fillText(line, arCx, firstLineY + idx * arLineHeight);
             });
             ctx.restore();
         };
 
-        // Use shaped glyph outlines for the recommended font pairs when upright.
-        // Tilted/sheared compositions route through the affine canvas compositor.
+        // Use shaped glyph outlines for the recommended font pairs when upright
+        // and flat ink is selected. Metallic ink & tilted compositions use the canvas compositor.
         const vectorRendered = Boolean(
-            enStr && arStr && arAngleRad === 0 && ['through-weave', 'alternating'].includes(state.weave) &&
+            enStr && arStr && arAngleRad === 0 && state.arInkStyle === 'flat' &&
+            ['through-weave', 'alternating'].includes(state.weave) &&
             window.KhattVectorEngine?.renderWeave(ctx, {
                 W, H, cx, cy, arCx, arCy, enSize, arSize, arLines, arLineHeight,
                 letterBoxes, enFont: state.enFont, arFont: state.arFont,
@@ -792,7 +929,8 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 const zm = frontZone.getContext('2d');
                 am.save();
                 am.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
-                am.textAlign = 'center'; am.textBaseline = 'middle'; am.direction = 'rtl'; am.fillStyle = state.arColor;
+                am.textAlign = 'center'; am.textBaseline = 'middle'; am.direction = 'rtl';
+                am.fillStyle = getArabicInkFill(am, arCx, arCy, Math.max(arWidth, enMetrics.totalW, arSize * 2), arSize);
                 if (arAngleRad !== 0) {
                     am.translate(arCx, arCy);
                     am.rotate(arAngleRad);
@@ -860,7 +998,7 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             markCtx.save();
             markCtx.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
             markCtx.textAlign = 'center'; markCtx.textBaseline = 'middle'; markCtx.direction = 'rtl';
-            markCtx.fillStyle = state.arColor;
+            markCtx.fillStyle = getArabicInkFill(markCtx, arCx, arCy, Math.max(arWidth, enMetrics.totalW, arSize * 2), arSize);
             if (arAngleRad !== 0) {
                 markCtx.translate(arCx, arCy);
                 markCtx.rotate(arAngleRad);
@@ -878,6 +1016,11 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 height: Math.min(H, arBlockH + arSize * 3.2),
             });
             ctx.drawImage(markLayer, 0, 0);
+        }
+
+        // 3a-extra. Optional Classical Hilyah / Qalam Calligraphic Ornaments
+        if (arStr && state.calligraphicOrnaments) {
+            drawCalligraphicOrnaments(ctx, arCx, arCy, arWidth, arBlockH, arSize, arInkFill, arAngleRad);
         }
 
         // 3b. Optional Meaning / Verse Reference Subtitle

@@ -20,6 +20,9 @@ const PALETTES = [
     { id: 'soft-alabaster', name: 'Soft Alabaster', bg: '#EBE6DD', en: '#7D7463', ar: '#493E34', pattern: false },
     { id: 'pure-white', name: 'Pure White', bg: '#FFFFFF', en: '#E87386', ar: '#1B499B', pattern: false },
     { id: 'midnight-obsidian', name: 'Midnight Obsidian', bg: '#11141C', en: '#3A4254', ar: '#E6B856', pattern: true },
+    { id: 'royal-thuluth', name: 'Royal Thuluth', bg: '#141D47', en: '#2E407A', ar: '#FFFFFF', pattern: false },
+    { id: 'gilded-parchment', name: 'Gilded Parchment', bg: '#EDE3CF', en: '#C6B494', ar: '#8A5E14', pattern: false },
+    { id: 'manuscript-ink', name: 'Manuscript Ink', bg: '#E7D6B5', en: '#B39C76', ar: '#141414', pattern: false },
 ];
 
 // 3. Dictionary of 140+ Authentic Arabic/Islamic Names & Words
@@ -378,6 +381,8 @@ const state = {
     bgStyle: 'solid',
     pattern: 'none',
     frame: 'none',
+    arInkStyle: 'flat',
+    calligraphicOrnaments: false,
     showSubtitle: false,
     subtitleText: '',
     subtitleCustom: false,
