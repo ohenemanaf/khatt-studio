@@ -382,7 +382,6 @@ const state = {
     pattern: 'none',
     frame: 'none',
     arInkStyle: 'flat',
-    calligraphicOrnaments: false,
     showSubtitle: false,
     subtitleText: '',
     subtitleCustom: false,

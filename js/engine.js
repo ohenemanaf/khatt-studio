@@ -309,93 +309,6 @@ function getArabicInkFill(ctx, arCx, arCy, spanW, arSize) {
     return state.arColor;
 }
 
-/**
- * Draws classical Thuluth-inspired calligraphic ornaments (Qalam strokes, nuqta diamonds,
- * sukoon rings, and subtle maddah crescents) in negative-space pockets around the Arabic text.
- */
-function drawCalligraphicOrnaments(ctx, arCx, arCy, arWidth, arBlockH, arSize, inkFill, arAngleRad) {
-    if (!state.calligraphicOrnaments || !arWidth) return;
-    const span = Math.max(arWidth, arSize * 1.4);
-    const u = Math.max(3, arSize * 0.055);
-    const topBandY = arCy - Math.max(arBlockH * 0.56, arSize * 0.58);
-    const botBandY = arCy + Math.max(arBlockH * 0.54, arSize * 0.54);
-
-    ctx.save();
-    if (arAngleRad) {
-        ctx.translate(arCx, arCy);
-        ctx.rotate(arAngleRad);
-        ctx.translate(-arCx, -arCy);
-    }
-    ctx.fillStyle = inkFill;
-    ctx.strokeStyle = inkFill;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    const drawQalamStroke = (x, y, len, angle = -0.58, thickness = u * 0.38) => {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.beginPath();
-        ctx.moveTo(-len * 0.5, -thickness * 0.25);
-        ctx.quadraticCurveTo(0, -thickness * 0.65, len * 0.5, 0);
-        ctx.quadraticCurveTo(0, thickness * 0.55, -len * 0.5, thickness * 0.35);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-    };
-
-    const drawNuqta = (x, y, size = u * 0.42) => {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.PI / 4);
-        ctx.fillRect(-size / 2, -size / 2, size, size);
-        ctx.restore();
-    };
-
-    const drawSukoon = (x, y, rad = u * 0.45) => {
-        ctx.beginPath();
-        ctx.lineWidth = Math.max(1.2, u * 0.22);
-        ctx.arc(x, y, rad, 0.4, Math.PI * 2 - 0.15);
-        ctx.stroke();
-    };
-
-    const drawMaddah = (x, y, w = u * 2.2) => {
-        ctx.beginPath();
-        ctx.lineWidth = Math.max(1.4, u * 0.28);
-        ctx.moveTo(x - w * 0.5, y + u * 0.2);
-        ctx.bezierCurveTo(x - w * 0.2, y - u * 0.45, x + w * 0.2, y + u * 0.45, x + w * 0.5, y - u * 0.2);
-        ctx.stroke();
-    };
-
-    const drawCrescentFlourish = (x, y, w = u * 2.4, flip = 1) => {
-        ctx.beginPath();
-        ctx.lineWidth = Math.max(1.2, u * 0.22);
-        ctx.moveTo(x - w * 0.5, y);
-        ctx.quadraticCurveTo(x, y + flip * u * 0.75, x + w * 0.5, y - flip * u * 0.1);
-        ctx.stroke();
-    };
-
-    // Upper pocket ornaments (balanced across the Arabic span)
-    drawMaddah(arCx, topBandY - u * 0.4, u * 2.4);
-    drawQalamStroke(arCx - span * 0.28, topBandY + u * 0.2, u * 1.9, -0.52);
-    drawSukoon(arCx + span * 0.26, topBandY + u * 0.15, u * 0.42);
-    drawNuqta(arCx - span * 0.12, topBandY - u * 0.7, u * 0.36);
-    drawNuqta(arCx + span * 0.13, topBandY - u * 0.55, u * 0.34);
-
-    // Lower pocket ornaments
-    drawCrescentFlourish(arCx, botBandY + u * 0.45, u * 2.8, 1);
-    drawQalamStroke(arCx + span * 0.25, botBandY + u * 0.25, u * 1.7, -0.56);
-    drawSukoon(arCx - span * 0.24, botBandY + u * 0.3, u * 0.38);
-
-    // Side finial nuqta accents for grand framed balance
-    if (span > arSize * 2.2) {
-        drawQalamStroke(arCx + span * 0.44, topBandY + u * 0.5, u * 1.4, -0.62);
-        drawQalamStroke(arCx - span * 0.44, botBandY - u * 0.1, u * 1.4, -0.55);
-    }
-
-    ctx.restore();
-}
-
 function drawIslamicPattern(ctx, W, H, bgLum) {
     const tile = Math.max(80, Math.round(Math.min(W, H) * 0.13));
     const half = tile / 2;
@@ -1016,11 +929,6 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 height: Math.min(H, arBlockH + arSize * 3.2),
             });
             ctx.drawImage(markLayer, 0, 0);
-        }
-
-        // 3a-extra. Optional Classical Hilyah / Qalam Calligraphic Ornaments
-        if (arStr && state.calligraphicOrnaments) {
-            drawCalligraphicOrnaments(ctx, arCx, arCy, arWidth, arBlockH, arSize, arInkFill, arAngleRad);
         }
 
         // 3b. Optional Meaning / Verse Reference Subtitle

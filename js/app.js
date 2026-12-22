@@ -399,7 +399,6 @@
             pat: state.pattern,
             fr: state.frame,
             ink: state.arInkStyle,
-            orn: state.calligraphicOrnaments,
             sub: state.showSubtitle,
             st: state.subtitleText,
             scu: state.subtitleCustom,
@@ -516,9 +515,6 @@
         state.arInkStyle = s.ink || 'flat';
         const inkEl = document.getElementById('arInkStyleSelect');
         if (inkEl) inkEl.value = state.arInkStyle;
-        state.calligraphicOrnaments = Boolean(s.orn);
-        const ornEl = document.getElementById('ornamentsToggle');
-        if (ornEl) ornEl.checked = state.calligraphicOrnaments;
         state.showSubtitle = Boolean(s.sub);
         state.subtitleCustom = Boolean(s.scu);
         state.subtitleText = s.st || '';
@@ -1534,11 +1530,6 @@
 
             document.getElementById('arInkStyleSelect').addEventListener('change', (e) => {
                 state.arInkStyle = e.target.value;
-                renderLivePreview();
-            });
-
-            document.getElementById('ornamentsToggle').addEventListener('change', (e) => {
-                state.calligraphicOrnaments = e.target.checked;
                 renderLivePreview();
             });
 
