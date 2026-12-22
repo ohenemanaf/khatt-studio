@@ -630,9 +630,10 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         const flipOffset = state.weaveFlip ? 1 : 0;
 
         // Measure & fit English typography (including real glyph cap/baseline metrics)
+        const enSpec = getFontSpec(state.enFont, 'en');
         let enSize = Math.round((isLandscape ? H * 0.22 : W * 0.21) * scaleMult * enSizeMult);
-        const enWeight = SINGLE_WEIGHT_FONTS.has(state.enFont) ? '400' : (state.enFont === 'Playfair Display' ? '900' : '800');
-        const baseTracking = state.enFont === 'Montserrat' ? 0.035 : 0.015;
+        const enWeight = enSpec.weight;
+        const baseTracking = enSpec.tracking;
         const letterSpacing = enSize * (baseTracking + ((state.enTracking || 0) / 100));
 
         const measureEnLetters = (fontSize, spacing) => {
@@ -668,7 +669,8 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         }
 
         // Measure & fit Arabic calligraphy (supports balanced multi-line wrap for long verses)
-        const arWeight = SINGLE_WEIGHT_FONTS.has(state.arFont) ? '400' : '700';
+        const arSpec = getFontSpec(state.arFont, 'ar');
+        const arWeight = arSpec.weight;
         let arSize = Math.round((enStr ? enSize * 1.24 : (isLandscape ? H * 0.18 : W * 0.15) * scaleMult) * arSizeMult);
         let arWidth = 0;
         let arLines = arStr ? [arStr] : [];

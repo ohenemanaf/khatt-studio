@@ -353,8 +353,8 @@ const PHRASES = [
     { ar: 'تبارك الله', en: 'Tabarak Allah', meaning: 'Blessed is God' },
 ];
 
-// 4. Application State
-const state = {
+// 4. Application State & Font Metadata Registry
+const DEFAULT_STATE = Object.freeze({
     device: 'phone',
     enText: 'NOOR',
     arBaseText: 'نور',
@@ -388,7 +388,32 @@ const state = {
     showClock: true,
     exportFormat: 'png',
     exportMode: 'wallpaper',
-};
+});
 
-// Single-weight display families (canvas rendering must not fake-bold them)
-const SINGLE_WEIGHT_FONTS = new Set(['Bebas Neue', 'Gulzar']);
+const state = { ...DEFAULT_STATE };
+
+const FONT_META = Object.freeze({
+    // English families
+    Montserrat: { role: 'en', weight: '800', tracking: 0.035, fallback: 'sans-serif', singleWeight: false },
+    'Bebas Neue': { role: 'en', weight: '400', tracking: 0.02, fallback: 'sans-serif', singleWeight: true },
+    Poppins: { role: 'en', weight: '800', tracking: 0.015, fallback: 'sans-serif', singleWeight: false },
+    'Plus Jakarta Sans': { role: 'en', weight: '800', tracking: 0.015, fallback: 'sans-serif', singleWeight: false },
+    'Playfair Display': { role: 'en', weight: '900', tracking: 0.015, fallback: 'serif', singleWeight: false },
+    // Arabic families
+    Amiri: { role: 'ar', weight: '700', tracking: 0, fallback: '"Amiri", serif', singleWeight: false },
+    'Scheherazade New': { role: 'ar', weight: '700', tracking: 0, fallback: '"Amiri", serif', singleWeight: false },
+    'Markazi Text': { role: 'ar', weight: '700', tracking: 0, fallback: '"Amiri", serif', singleWeight: false },
+    Gulzar: { role: 'ar', weight: '400', tracking: 0, fallback: '"Amiri", serif', singleWeight: true },
+});
+
+const SINGLE_WEIGHT_FONTS = new Set(
+    Object.keys(FONT_META).filter((name) => FONT_META[name].singleWeight)
+);
+
+function getFontSpec(family, role = 'en') {
+    const entry = FONT_META[family];
+    if (entry) return entry;
+    return role === 'ar'
+        ? { role: 'ar', weight: '700', tracking: 0, fallback: '"Amiri", serif', singleWeight: false }
+        : { role: 'en', weight: '800', tracking: 0.015, fallback: 'sans-serif', singleWeight: false };
+}

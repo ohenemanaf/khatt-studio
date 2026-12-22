@@ -58,6 +58,35 @@
         };
     }
 
+    const DRAFT_KEY = 'khatt-studio-draft-v1';
+    let draftSaveTimer = null;
+
+    function scheduleDraftSave() {
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(() => {
+            try {
+                localStorage.setItem(DRAFT_KEY, JSON.stringify(currentSnapshot()));
+            } catch (e) {
+                /* ignore storage quota errors */
+            }
+        }, 350);
+    }
+
+    function restoreDraft() {
+        try {
+            const raw = localStorage.getItem(DRAFT_KEY);
+            if (!raw) return false;
+            const s = JSON.parse(raw);
+            if (s && s.v === 2) {
+                applySnapshot(s);
+                return true;
+            }
+            return false;
+        } catch (e) {
+            return false;
+        }
+    }
+
     function renderLivePreview() {
         try {
             const { width, height } = computePreviewDisplaySize();
@@ -66,6 +95,7 @@
             previewCanvas.style.width = `${width}px`;
             previewCanvas.style.height = `${height}px`;
             renderWallpaperToCanvas(previewCanvas, width, height, dpr, state.showClock);
+            scheduleDraftSave();
             updateVectorStatus();
 
             const modal = document.getElementById('fullscreenModal');
@@ -1024,8 +1054,8 @@
     }
 
     function preloadCanvasFonts() {
-        const enWeight = SINGLE_WEIGHT_FONTS.has(state.enFont) ? '400' : (state.enFont === 'Playfair Display' ? '900' : '800');
-        const arWeight = SINGLE_WEIGHT_FONTS.has(state.arFont) ? '400' : '700';
+        const enWeight = getFontSpec(state.enFont, 'en').weight;
+        const arWeight = getFontSpec(state.arFont, 'ar').weight;
         return Promise.all([
             ensureFontLoaded(enWeight, state.enFont),
             ensureFontLoaded(arWeight, state.arFont),
@@ -1436,16 +1466,16 @@
 
             document.getElementById('resetTypeBtn').addEventListener('click', () => {
                 recordHistory();
-                state.arFont = 'Amiri';
-                state.enFont = 'Montserrat';
-                state.scale = 100;
-                state.enSizeScale = 100;
-                state.arSizeScale = 100;
-                state.offsetY = -2;
-                state.arOffsetX = 0;
-                state.arAngle = 0;
-                state.enTracking = 0;
-                state.weaveFlip = false;
+                state.arFont = DEFAULT_STATE.arFont;
+                state.enFont = DEFAULT_STATE.enFont;
+                state.scale = DEFAULT_STATE.scale;
+                state.enSizeScale = DEFAULT_STATE.enSizeScale;
+                state.arSizeScale = DEFAULT_STATE.arSizeScale;
+                state.offsetY = DEFAULT_STATE.offsetY;
+                state.arOffsetX = DEFAULT_STATE.arOffsetX;
+                state.arAngle = DEFAULT_STATE.arAngle;
+                state.enTracking = DEFAULT_STATE.enTracking;
+                state.weaveFlip = DEFAULT_STATE.weaveFlip;
                 document.getElementById('arFontSelect').value = state.arFont;
                 document.getElementById('enFontSelect').value = state.enFont;
                 document.getElementById('scaleSlider').value = state.scale;
@@ -1654,9 +1684,9 @@
                 if (state.showClock) renderLivePreview();
             }, 30000);
 
-            // Immediate Initial Render (or restore shared link)
+            // Immediate Initial Render (shared link > saved draft > default)
             refreshGallery();
-            const restored = restoreFromHash();
+            const restored = restoreFromHash() || restoreDraft();
             if (!restored) {
                 updateValidationUI();
                 applyDevice('phone');
