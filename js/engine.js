@@ -253,7 +253,7 @@ function drawBackdrop(ctx, W, H) {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
 
-        // Subtle warm mottled washes & manuscript paper fibers (deterministic)
+        // Subtle warm mottled washes & fine cotton paper fibers (deterministic)
         ctx.save();
         const dots = 56;
         for (let i = 0; i < dots; i++) {
@@ -263,10 +263,25 @@ function drawBackdrop(ctx, W, H) {
             const ry = (s2 - Math.floor(s2)) * H;
             const rad = Math.max(W, H) * (0.04 + (i % 5) * 0.015);
             const cloud = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
-            cloud.addColorStop(0, i % 2 === 0 ? 'rgba(139, 98, 42, 0.032)' : 'rgba(255, 250, 238, 0.045)');
+            cloud.addColorStop(0, i % 2 === 0 ? 'rgba(139, 98, 42, 0.036)' : 'rgba(255, 250, 238, 0.05)');
             cloud.addColorStop(1, 'rgba(0, 0, 0, 0)');
             ctx.fillStyle = cloud;
             ctx.fillRect(rx - rad, ry - rad, rad * 2, rad * 2);
+        }
+
+        // Fine vellum fiber hatch
+        ctx.strokeStyle = 'rgba(120, 84, 34, 0.025)';
+        ctx.lineWidth = Math.max(0.8, W * 0.0008);
+        const step = Math.max(12, Math.round(Math.min(W, H) * 0.016));
+        for (let i = 0; i < 90; i++) {
+            const sx = ((Math.sin(i * 41.3) * 43758.5) % 1 + 1) % 1 * W;
+            const sy = ((Math.sin(i * 93.7) * 21345.9) % 1 + 1) % 1 * H;
+            const len = step * (1.2 + (i % 4) * 0.5);
+            const ang = (i % 2 === 0 ? 0.12 : -0.14) + ((i % 5) - 2) * 0.04;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
+            ctx.stroke();
         }
         ctx.restore();
         return;
@@ -300,13 +315,68 @@ function getArabicInkFill(ctx, arCx, arCy, spanW, arSize) {
     }
     if (state.arInkStyle === 'burnished-bronze') {
         const g = ctx.createLinearGradient(arCx - spanW * 0.45, arCy - arSize * 0.7, arCx + spanW * 0.45, arCy + arSize * 0.7);
-        g.addColorStop(0, '#E6B98A');
-        g.addColorStop(0.35, '#9B5624');
-        g.addColorStop(0.68, '#53280B');
-        g.addColorStop(1, '#B87138');
+        g.addColorStop(0, '#E9C096');
+        g.addColorStop(0.32, '#9D5724');
+        g.addColorStop(0.55, '#54280B');
+        g.addColorStop(0.8, '#C88047');
+        g.addColorStop(1, '#7D4116');
+        return g;
+    }
+    if (state.arInkStyle === 'rose-gold') {
+        const g = ctx.createLinearGradient(arCx - spanW * 0.45, arCy - arSize * 0.7, arCx + spanW * 0.45, arCy + arSize * 0.7);
+        g.addColorStop(0, '#F7D2C8');
+        g.addColorStop(0.3, '#D58C7D');
+        g.addColorStop(0.56, '#8D4942');
+        g.addColorStop(0.8, '#ECC0B4');
+        g.addColorStop(1, '#A65B52');
+        return g;
+    }
+    if (state.arInkStyle === 'silver-foil') {
+        const g = ctx.createLinearGradient(arCx - spanW * 0.45, arCy - arSize * 0.7, arCx + spanW * 0.45, arCy + arSize * 0.7);
+        g.addColorStop(0, '#F8FAFC');
+        g.addColorStop(0.28, '#CBD5E1');
+        g.addColorStop(0.52, '#64748B');
+        g.addColorStop(0.76, '#E2E8F0');
+        g.addColorStop(1, '#94A3B8');
         return g;
     }
     return state.arColor;
+}
+
+function drawArabesquePattern(ctx, W, H, bgLum) {
+    const tile = Math.max(96, Math.round(Math.min(W, H) * 0.16));
+    const half = tile / 2;
+    const outerR = half * 0.56;
+    const innerR = outerR * 0.42;
+    ctx.save();
+    ctx.strokeStyle = bgLum > 0.55 ? 'rgba(15, 23, 42, 0.048)' : 'rgba(255, 255, 255, 0.07)';
+    ctx.lineWidth = Math.max(1.2, W * 0.0014);
+
+    for (let y = -tile; y < H + tile; y += tile) {
+        for (let x = -tile; x < W + tile; x += tile) {
+            const cx = x + half;
+            const cy = y + half;
+
+            // 8-pointed Khatam rosette star
+            ctx.beginPath();
+            for (let i = 0; i < 16; i++) {
+                const ang = (i * Math.PI) / 8;
+                const rad = i % 2 === 0 ? outerR : innerR;
+                const px = cx + Math.cos(ang) * rad;
+                const py = cy + Math.sin(ang) * rad;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.stroke();
+
+            // Inner jewel circle
+            ctx.beginPath();
+            ctx.arc(cx, cy, innerR * 0.48, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
 }
 
 function drawIslamicPattern(ctx, W, H, bgLum) {
@@ -443,6 +513,54 @@ function drawOrnamentalFrame(ctx, W, H, bgLum) {
         ctx.lineWidth = lw * 0.75;
         traceArch(Math.max(10, Math.round(Math.min(W, H) * 0.016)));
         ctx.stroke();
+
+        // Subtle apex finial diamond at the top of the Mihrab arch
+        const d = Math.max(4, Math.round(Math.min(W, H) * 0.01));
+        ctx.fillStyle = baseStroke;
+        ctx.beginPath();
+        ctx.moveTo(W / 2, top - d * 1.4);
+        ctx.lineTo(W / 2 + d, top);
+        ctx.lineTo(W / 2, top + d * 1.4);
+        ctx.lineTo(W / 2 - d, top);
+        ctx.closePath();
+        ctx.fill();
+    } else if (state.frame === 'corners') {
+        const inset = margin;
+        const arm = Math.max(24, Math.round(Math.min(W, H) * 0.095));
+        const inner = inset + Math.max(7, Math.round(Math.min(W, H) * 0.012));
+        const d = Math.max(3.5, Math.round(Math.min(W, H) * 0.008));
+
+        const drawCorner = (cx, cy, dx, dy) => {
+            ctx.strokeStyle = baseStroke;
+            ctx.lineWidth = lw;
+            ctx.beginPath();
+            ctx.moveTo(cx + dx * arm, cy);
+            ctx.lineTo(cx, cy);
+            ctx.lineTo(cx, cy + dy * arm);
+            ctx.stroke();
+
+            ctx.strokeStyle = softStroke;
+            ctx.lineWidth = lw * 0.75;
+            ctx.beginPath();
+            ctx.moveTo(cx + dx * (arm * 0.72), cy + dy * (inner - inset));
+            ctx.lineTo(cx + dx * (inner - inset), cy + dy * (inner - inset));
+            ctx.lineTo(cx + dx * (inner - inset), cy + dy * (arm * 0.72));
+            ctx.stroke();
+
+            ctx.fillStyle = baseStroke;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - d);
+            ctx.lineTo(cx + d, cy);
+            ctx.lineTo(cx, cy + d);
+            ctx.lineTo(cx - d, cy);
+            ctx.closePath();
+            ctx.fill();
+        };
+
+        drawCorner(inset, inset, 1, 1);
+        drawCorner(W - inset, inset, -1, 1);
+        drawCorner(inset, H - inset, 1, -1);
+        drawCorner(W - inset, H - inset, -1, -1);
     }
 
     ctx.restore();
@@ -603,11 +721,13 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         const rgb = hexToRgb(state.bgColor);
         bgLum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
 
-        // 2. Optional Geometric / Starfield Pattern & Ornamental Frame
+        // 2. Optional Geometric / Starfield / Arabesque Pattern & Ornamental Frame
         if (state.pattern === 'geometric') {
             drawIslamicPattern(ctx, W, H, bgLum);
         } else if (state.pattern === 'stars') {
             drawStarPattern(ctx, W, H, bgLum);
+        } else if (state.pattern === 'arabesque') {
+            drawArabesquePattern(ctx, W, H, bgLum);
         }
         drawOrnamentalFrame(ctx, W, H, bgLum);
     }
