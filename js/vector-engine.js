@@ -1,9 +1,7 @@
 import * as hb from '../vendor/harfbuzzjs/dist/index.mjs';
 
 const FONT_FILES = {
-    'Noto Kufi Arabic': { url: '../fonts/NotoKufiArabic-VF.ttf', weight: 800, variable: true, script: 'Arab' },
     Montserrat: { url: '../fonts/Montserrat-VF.ttf', weight: 800, variable: true, script: 'Latn' },
-    'Aref Ruqaa': { url: '../fonts/ArefRuqaa-Bold.ttf', weight: 700, variable: false, script: 'Arab' },
     'Bebas Neue': { url: '../fonts/BebasNeue-Regular.ttf', weight: 400, variable: false, script: 'Latn' },
     Amiri: { url: '../fonts/Amiri-Bold.ttf', weight: 700, variable: false, script: 'Arab' },
     'Playfair Display': { url: '../fonts/PlayfairDisplay-VF.ttf', weight: 900, variable: true, script: 'Latn' },

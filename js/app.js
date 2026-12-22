@@ -434,7 +434,7 @@
         state.arBaseText = s.ar || '';
         state.weave = s.w || 'through-weave';
         state.kashida = typeof s.k === 'number' ? s.k : 65;
-        state.arFont = s.af || 'Noto Kufi Arabic';
+        state.arFont = s.af || 'Amiri';
         state.enFont = s.ef || 'Montserrat';
         state.scale = s.sc || 100;
         state.enSizeScale = typeof s.es === 'number' ? s.es : 100;
@@ -845,8 +845,8 @@
                 : { label: `Phrase • ${item.en}`, meaning: item.meaning, status: 'verified' };
 
         if (pack === 'verses') state.arFont = 'Amiri';
-        else if (pack === 'names99') state.arFont = 'Aref Ruqaa';
-        else state.arFont = 'Aref Ruqaa';
+        else if (pack === 'names99') state.arFont = 'Amiri';
+        else state.arFont = 'Amiri';
 
         document.getElementById('enInput').value = state.enText;
         document.getElementById('arInput').value = state.arBaseText;
@@ -1436,7 +1436,7 @@
 
             document.getElementById('resetTypeBtn').addEventListener('click', () => {
                 recordHistory();
-                state.arFont = 'Noto Kufi Arabic';
+                state.arFont = 'Amiri';
                 state.enFont = 'Montserrat';
                 state.scale = 100;
                 state.enSizeScale = 100;

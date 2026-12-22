@@ -206,14 +206,14 @@ const NON_ARABIC_WORDS = new Set([
 ]);
 
 const QUICK_PRESETS = [
-    { en: 'NOOR', ar: 'نور', palette: 'blush-noor', weave: 'through-weave', kashida: 65, arFont: 'Noto Kufi Arabic', enFont: 'Montserrat' },
-    { en: 'TAQWA', ar: 'تقوى', palette: 'mint-taqwa', weave: 'through-weave', kashida: 45, arFont: 'Aref Ruqaa', enFont: 'Bebas Neue' },
-    { en: 'IMAN', ar: 'إيمان', palette: 'sage-olive', weave: 'alternating', kashida: 45, arFont: 'Aref Ruqaa', enFont: 'Bebas Neue' },
-    { en: 'HIDAYAH', ar: 'هداية', palette: 'desert-sand', weave: 'knockout', kashida: 40, arFont: 'Aref Ruqaa', enFont: 'Bebas Neue' },
-    { en: 'Aisha', ar: 'عائشة', palette: 'classic-pearl', weave: 'alternating', kashida: 35, arFont: 'Aref Ruqaa', enFont: 'Plus Jakarta Sans' },
-    { en: 'MARYAM', ar: 'مريم', palette: 'soft-alabaster', weave: 'through-weave', kashida: 45, arFont: 'Aref Ruqaa', enFont: 'Montserrat' },
-    { en: 'AYAT', ar: 'آيات', palette: 'sky-blue', weave: 'alternating', kashida: 35, arFont: 'Aref Ruqaa', enFont: 'Bebas Neue' },
-    { en: 'MANAF', ar: 'مناف', palette: 'midnight-obsidian', weave: 'through-weave', kashida: 55, arFont: 'Noto Kufi Arabic', enFont: 'Montserrat' },
+    { en: 'NOOR', ar: 'نور', palette: 'blush-noor', weave: 'through-weave', kashida: 65, arFont: 'Amiri', enFont: 'Montserrat' },
+    { en: 'TAQWA', ar: 'تقوى', palette: 'mint-taqwa', weave: 'through-weave', kashida: 45, arFont: 'Amiri', enFont: 'Bebas Neue' },
+    { en: 'IMAN', ar: 'إيمان', palette: 'sage-olive', weave: 'alternating', kashida: 45, arFont: 'Amiri', enFont: 'Bebas Neue' },
+    { en: 'HIDAYAH', ar: 'هداية', palette: 'desert-sand', weave: 'knockout', kashida: 40, arFont: 'Amiri', enFont: 'Bebas Neue' },
+    { en: 'Aisha', ar: 'عائشة', palette: 'classic-pearl', weave: 'alternating', kashida: 35, arFont: 'Amiri', enFont: 'Plus Jakarta Sans' },
+    { en: 'MARYAM', ar: 'مريم', palette: 'soft-alabaster', weave: 'through-weave', kashida: 45, arFont: 'Amiri', enFont: 'Montserrat' },
+    { en: 'AYAT', ar: 'آيات', palette: 'sky-blue', weave: 'alternating', kashida: 35, arFont: 'Amiri', enFont: 'Bebas Neue' },
+    { en: 'MANAF', ar: 'مناف', palette: 'midnight-obsidian', weave: 'through-weave', kashida: 55, arFont: 'Amiri', enFont: 'Montserrat' },
 ];
 
 // 99 Names of Allah (authentic, standard listing)
@@ -364,7 +364,7 @@ const state = {
     packMeta: null,
     weave: 'through-weave',
     kashida: 65,
-    arFont: 'Noto Kufi Arabic',
+    arFont: 'Amiri',
     enFont: 'Montserrat',
     scale: 100,
     enSizeScale: 100,
@@ -391,4 +391,4 @@ const state = {
 };
 
 // Single-weight display families (canvas rendering must not fake-bold them)
-const SINGLE_WEIGHT_FONTS = new Set(['Bebas Neue', 'Katibeh', 'Rakkas', 'Vibes', 'Lalezar', 'Mirza', 'Gulzar']);
+const SINGLE_WEIGHT_FONTS = new Set(['Bebas Neue', 'Gulzar']);
