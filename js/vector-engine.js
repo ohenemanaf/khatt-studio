@@ -469,9 +469,10 @@ function renderWeave(ctx, options) {
     lastRenderMode = 'fallback';
     lastRenderError = '';
     const {
-        W, H, cx, cy, arCy, enSize, arSize, arLines, arLineHeight,
-        letterBoxes, enFont, arFont, enColor, arColor, maxArW,
+        W, H, cx, cy, arCx = cx, arCy, enSize, arSize, arLines, arLineHeight,
+        letterBoxes, enFont, arFont, enColor, arColor, maxArW, weaveFlip = false,
     } = options;
+    const flipOffset = weaveFlip ? 1 : 0;
     if (!loadedFonts.has(enFont) || !loadedFonts.has(arFont) || !letterBoxes.some((box) => !box.isSpace) || !arLines.length) return false;
 
     let arabicRuns;
@@ -511,15 +512,16 @@ function renderWeave(ctx, options) {
         const xScale = naturalWidth > maxArW ? (maxArW / Math.max(1, run.width)) : fittedArabicScale;
         const width = run.width * xScale;
         const baseline = arFirstY + index * fittedLineHeight + arabicLineBounds[index].centerY * fittedArabicScale;
-        return { run, x: cx - width / 2, baseline, xScale, yScale: fittedArabicScale, width };
+        return { run, x: arCx - width / 2, baseline, xScale, yScale: fittedArabicScale, width };
     });
 
     const englishLeft = Math.min(...englishLetters.map(({ box }) => box.x));
     const englishRight = Math.max(...englishLetters.map(({ box }) => box.x + box.width));
-    const maxTextWidth = Math.max(...arabicLayouts.map((layout) => layout.width), englishRight - englishLeft, enSize);
+    const arLeft = Math.min(...arabicLayouts.map((layout) => layout.x));
+    const arRight = Math.max(...arabicLayouts.map((layout) => layout.x + layout.width));
     const pad = Math.max(12, Math.min(enSize, arSize) * 0.18);
-    const x0 = Math.max(0, Math.floor(cx - maxTextWidth / 2 - pad));
-    const x1 = Math.min(W, Math.ceil(cx + maxTextWidth / 2 + pad));
+    const x0 = Math.max(0, Math.floor(Math.min(englishLeft, arLeft) - pad));
+    const x1 = Math.min(W, Math.ceil(Math.max(englishRight, arRight) + pad));
     const arTop = Math.min(...arabicLayouts.map((layout) => layout.baseline - arRecord.extents.ascender * layout.yScale));
     const arBottom = Math.max(...arabicLayouts.map((layout) => layout.baseline - arRecord.extents.descender * layout.yScale));
     const enTop = enBaseline - enRecord.extents.ascender * enScale;
@@ -683,7 +685,7 @@ function renderWeave(ctx, options) {
     intersected.sort((a, b) => b.centerX - a.centerX || a.centerY - b.centerY);
     const frontZonePixels = zoneCtx.createImageData(width, height);
     intersected.forEach(({ pixels, localX, cropWidth }, crossingIndex) => {
-        if (crossingIndex % 2 !== 0) return; // First, third, fifth overlap regions are FRONT.
+        if ((crossingIndex + flipOffset) % 2 !== 0) return; // Alternating FRONT/BACK crossings (flip-aware).
         for (const pixel of pixels) {
             const x = localX + pixel % cropWidth;
             const y = Math.floor(pixel / cropWidth);
@@ -694,7 +696,7 @@ function renderWeave(ctx, options) {
     const keylinePad = Math.max(2, arSize * 0.035);
     intersected.forEach(({ box, run, bounds }, crossingIndex) => {
         const originX = box.centerX - (run.width * enScale) / 2;
-        if (crossingIndex % 2 === 0) {
+        if ((crossingIndex + flipOffset) % 2 === 0) {
             keylineZoneCtx.save();
             keylineZoneCtx.beginPath();
             keylineZoneCtx.rect(bounds.x - x0 - keylinePad, bounds.y - y0 - keylinePad,

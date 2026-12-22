@@ -14,7 +14,7 @@ Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds
 - **Calligraphic Elongation (Kashida)** — Adjustable tatweel stretch (automatically locked for sacred texts).
 - **Subtitles, Patterns & Frames** — Optional meaning / Surah:Ayah subtitle on the wallpaper, multi-line Arabic word wrapping for verses, Islamic geometric & starfield watermarks, and Minimal Hairline / Mihrab Arch frames.
 - **Live Lockscreen Preview & Hijri Date** — Real-time clock overlay with approximate Hijri date (preview only, never exported).
-- **Native-Resolution Export & Sharing** — Export as PNG, JPG, or WebP for Phone (`1290×2796`), iPad/Tablet (`2048×2732`), Desktop 4K (`3840×2160`), or Square (`2048×2048`). Includes Copy Image, shareable URL hash links, and a local **My Designs** gallery.
+- **Native-Resolution Export & Sharing** — Export as PNG, JPG, WebP, or a print-sized, single-page PDF for Phone (`1290×2796`), iPad/Tablet (`2048×2732`), Desktop 4K (`3840×2160`), or Square (`2048×2048`). Includes Copy Image, shareable URL hash links, and a local **My Designs** gallery.
 - **Responsive Design** — Works smoothly across phones, tablets, laptops, and widescreen displays.
 
 ## Project Structure

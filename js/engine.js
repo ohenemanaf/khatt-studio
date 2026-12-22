@@ -525,7 +525,7 @@ function drawLockscreenClock(ctx, W, H, bgLum) {
  * Renders the bilingual wallpaper onto any HTML5 Canvas at exact logical dimensions (W x H)
  * with high-DPI supersampling and anti-aliased clipping paths.
  */
-function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includeClock) {
+function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includeClock, transparent = false) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -546,19 +546,24 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
     const W = logicalW;
     const H = logicalH;
 
-    // 1. Backdrop (solid / radial / linear)
-    drawBackdrop(ctx, W, H);
+    let bgLum = 0.85;
+    if (transparent) {
+        ctx.clearRect(0, 0, W, H);
+    } else {
+        // 1. Backdrop (solid / radial / linear)
+        drawBackdrop(ctx, W, H);
 
-    const rgb = hexToRgb(state.bgColor);
-    const bgLum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+        const rgb = hexToRgb(state.bgColor);
+        bgLum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
 
-    // 2. Optional Geometric / Starfield Pattern & Ornamental Frame
-    if (state.pattern === 'geometric') {
-        drawIslamicPattern(ctx, W, H, bgLum);
-    } else if (state.pattern === 'stars') {
-        drawStarPattern(ctx, W, H, bgLum);
+        // 2. Optional Geometric / Starfield Pattern & Ornamental Frame
+        if (state.pattern === 'geometric') {
+            drawIslamicPattern(ctx, W, H, bgLum);
+        } else if (state.pattern === 'stars') {
+            drawStarPattern(ctx, W, H, bgLum);
+        }
+        drawOrnamentalFrame(ctx, W, H, bgLum);
     }
-    drawOrnamentalFrame(ctx, W, H, bgLum);
 
     const enStr = (state.enText || '').trim();
     const arStr = applyKashida(state.arBaseText, state.kashida);
@@ -572,12 +577,16 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
 
         const cx = W / 2;
         const cy = state.device === 'phone' ? H * 0.53 : H * 0.50;
+        const arCx = cx + (W * ((state.arOffsetX || 0) / 100));
         const arCy = cy + (H * (state.offsetY / 100));
+        const arAngleRad = ((state.arAngle || 0) * Math.PI) / 180;
+        const flipOffset = state.weaveFlip ? 1 : 0;
 
         // Measure & fit English typography (including real glyph cap/baseline metrics)
         let enSize = Math.round((isLandscape ? H * 0.22 : W * 0.21) * scaleMult * enSizeMult);
         const enWeight = SINGLE_WEIGHT_FONTS.has(state.enFont) ? '400' : (state.enFont === 'Playfair Display' ? '900' : '800');
-        const letterSpacing = state.enFont === 'Montserrat' ? enSize * 0.035 : enSize * 0.015;
+        const baseTracking = state.enFont === 'Montserrat' ? 0.035 : 0.015;
+        const letterSpacing = enSize * (baseTracking + ((state.enTracking || 0) / 100));
 
         const measureEnLetters = (fontSize, spacing) => {
             ctx.font = `${enWeight} ${fontSize}px "${state.enFont}", sans-serif`;
@@ -712,6 +721,12 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             ctx.textBaseline = 'middle';
             ctx.direction = 'rtl';
 
+            if (arAngleRad !== 0) {
+                ctx.translate(arCx, arCy);
+                ctx.rotate(arAngleRad);
+                ctx.translate(-arCx, -arCy);
+            }
+
             const firstLineY = arLines.length > 1
                 ? arCy - ((arLines.length - 1) * arLineHeight) / 2
                 : arCy;
@@ -719,29 +734,31 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             if (withKnockoutHalo) {
                 ctx.lineJoin = 'round';
                 ctx.miterLimit = 2;
-                ctx.strokeStyle = state.bgColor;
+                ctx.strokeStyle = transparent ? 'rgba(0,0,0,0)' : state.bgColor;
                 ctx.lineWidth = Math.max(4, Math.round(arSize * 0.08));
-                arLines.forEach((line, idx) => {
-                    ctx.strokeText(line, cx, firstLineY + idx * arLineHeight);
-                });
+                if (!transparent) {
+                    arLines.forEach((line, idx) => {
+                        ctx.strokeText(line, arCx, firstLineY + idx * arLineHeight);
+                    });
+                }
             }
 
             ctx.fillStyle = state.arColor;
             arLines.forEach((line, idx) => {
-                ctx.fillText(line, cx, firstLineY + idx * arLineHeight);
+                ctx.fillText(line, arCx, firstLineY + idx * arLineHeight);
             });
             ctx.restore();
         };
 
-        // Use shaped glyph outlines for the recommended font pairs. The
-        // outline engine measures real path overlap; canvas remains the
-        // compatibility renderer for other fonts and weave modes.
+        // Use shaped glyph outlines for the recommended font pairs when upright.
+        // Tilted/sheared compositions route through the affine canvas compositor.
         const vectorRendered = Boolean(
-            enStr && arStr && ['through-weave', 'alternating'].includes(state.weave) &&
+            enStr && arStr && arAngleRad === 0 && ['through-weave', 'alternating'].includes(state.weave) &&
             window.KhattVectorEngine?.renderWeave(ctx, {
-                W, H, cx, cy, arCy, enSize, arSize, arLines, arLineHeight,
+                W, H, cx, cy, arCx, arCy, enSize, arSize, arLines, arLineHeight,
                 letterBoxes, enFont: state.enFont, arFont: state.arFont,
                 enColor: state.enColor, arColor: state.arColor, maxArW,
+                weaveFlip: Boolean(state.weaveFlip),
             })
         );
 
@@ -756,10 +773,10 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             drawEnglishAll();
             drawArabic(true);
         } else if (state.weave === 'alternating') {
-            // Odd letters (1st, 3rd, ...) in front, even letters (2nd, 4th, ...) behind Arabic
-            drawEnglishSubset((_, box) => !box.isSpace && box.ordinal % 2 === 1);
+            // Odd/even letter depth interleaving (respects weaveFlip)
+            drawEnglishSubset((_, box) => !box.isSpace && (box.ordinal + flipOffset) % 2 === 1);
             drawArabic(false);
-            drawEnglishSubset((_, box) => !box.isSpace && box.ordinal % 2 === 0);
+            drawEnglishSubset((_, box) => !box.isSpace && (box.ordinal + flipOffset) % 2 === 0);
         } else {
             // Use the shaped glyph alpha masks as geometry: only Arabic pixels
             // that intersect actual English glyphs can cross back to the front.
@@ -773,25 +790,32 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 const am = arabicMask.getContext('2d');
                 const em = englishMask.getContext('2d');
                 const zm = frontZone.getContext('2d');
+                am.save();
                 am.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
                 am.textAlign = 'center'; am.textBaseline = 'middle'; am.direction = 'rtl'; am.fillStyle = state.arColor;
+                if (arAngleRad !== 0) {
+                    am.translate(arCx, arCy);
+                    am.rotate(arAngleRad);
+                    am.translate(-arCx, -arCy);
+                }
                 const firstLineY = arLines.length > 1 ? arCy - ((arLines.length - 1) * arLineHeight) / 2 : arCy;
-                arLines.forEach((line, idx) => am.fillText(line, cx, firstLineY + idx * arLineHeight));
+                arLines.forEach((line, idx) => am.fillText(line, arCx, firstLineY + idx * arLineHeight));
+                am.restore();
                 const intersectionMarks = document.createElement('canvas');
                 intersectionMarks.width = W; intersectionMarks.height = H;
                 extractArabicMarks(am, intersectionMarks, arSize, {
-                    x: cx - Math.max(arWidth, enMetrics.totalW) / 2 - arSize,
-                    y: firstLineY - arSize * 1.4,
-                    width: Math.max(arWidth, enMetrics.totalW) + arSize * 2,
-                    height: arBlockH + arSize * 2.8,
+                    x: Math.max(0, arCx - Math.max(arWidth, enMetrics.totalW) / 2 - arSize),
+                    y: Math.max(0, firstLineY - arSize * 1.6),
+                    width: Math.min(W, Math.max(arWidth, enMetrics.totalW) + arSize * 2),
+                    height: Math.min(H, arBlockH + arSize * 3.2),
                 });
                 em.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
                 em.textAlign = 'center'; em.textBaseline = 'middle'; em.fillStyle = '#fff';
                 letterBoxes.forEach((box) => { if (!box.isSpace) em.fillText(box.char, box.centerX, cy); });
                 // Count only actual glyph intersections. Arabic travels RTL,
                 // so its first crossing is the rightmost intersected Latin letter.
-                const overlapBoundsTop = Math.max(0, Math.floor(Math.min(cy - enMetrics.maxAsc, arCy - arBlockH / 2) - arSize * 0.2));
-                const overlapBoundsBottom = Math.min(H, Math.ceil(Math.max(cy + enMetrics.maxDesc, arCy + arBlockH / 2) + arSize * 0.2));
+                const overlapBoundsTop = Math.max(0, Math.floor(Math.min(cy - enMetrics.maxAsc, arCy - arBlockH / 2) - arSize * 0.4));
+                const overlapBoundsBottom = Math.min(H, Math.ceil(Math.max(cy + enMetrics.maxDesc, arCy + arBlockH / 2) + arSize * 0.4));
                 const intersectedLetters = [];
                 letterBoxes.filter((box) => !box.isSpace).forEach((box) => {
                     const left = Math.max(0, Math.floor(box.x));
@@ -812,8 +836,8 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 });
                 intersectedLetters.sort((a, b) => b.centerX - a.centerX);
                 intersectedLetters.forEach((box, crossingIndex) => {
-                    // Z(i)=(-1)^i: first, third, fifth crossings FRONT.
-                    if (crossingIndex % 2 === 0) {
+                    // Z(i)=(-1)^i: alternating crossings FRONT (flips when state.weaveFlip is true)
+                    if ((crossingIndex + flipOffset) % 2 === 0) {
                         zm.fillStyle = '#fff'; zm.fillRect(box.x, 0, box.width, H);
                     }
                 });
@@ -833,18 +857,25 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             const markSource = document.createElement('canvas');
             markSource.width = W; markSource.height = H;
             const markCtx = markSource.getContext('2d');
+            markCtx.save();
             markCtx.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
             markCtx.textAlign = 'center'; markCtx.textBaseline = 'middle'; markCtx.direction = 'rtl';
             markCtx.fillStyle = state.arColor;
+            if (arAngleRad !== 0) {
+                markCtx.translate(arCx, arCy);
+                markCtx.rotate(arAngleRad);
+                markCtx.translate(-arCx, -arCy);
+            }
             const markTopY = arLines.length > 1 ? arCy - ((arLines.length - 1) * arLineHeight) / 2 : arCy;
-            arLines.forEach((line, idx) => markCtx.fillText(line, cx, markTopY + idx * arLineHeight));
+            arLines.forEach((line, idx) => markCtx.fillText(line, arCx, markTopY + idx * arLineHeight));
+            markCtx.restore();
             const markLayer = document.createElement('canvas');
             markLayer.width = W; markLayer.height = H;
             extractArabicMarks(markCtx, markLayer, arSize, {
-                x: cx - Math.max(arWidth, enMetrics.totalW) / 2 - arSize,
-                y: markTopY - arSize * 1.4,
-                width: Math.max(arWidth, enMetrics.totalW) + arSize * 2,
-                height: arBlockH + arSize * 2.8,
+                x: Math.max(0, arCx - Math.max(arWidth, enMetrics.totalW) / 2 - arSize),
+                y: Math.max(0, markTopY - arSize * 1.6),
+                width: Math.min(W, Math.max(arWidth, enMetrics.totalW) + arSize * 2),
+                height: Math.min(H, arBlockH + arSize * 3.2),
             });
             ctx.drawImage(markLayer, 0, 0);
         }

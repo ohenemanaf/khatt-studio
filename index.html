@@ -68,6 +68,10 @@
                 </div>
 
                 <div class="stage-controls">
+                    <div class="history-btns" role="group" aria-label="Undo and Redo">
+                        <button type="button" class="btn btn-icon-sm" id="undoBtn" title="Undo (Ctrl+Z)" disabled aria-label="Undo">↶</button>
+                        <button type="button" class="btn btn-icon-sm" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled aria-label="Redo">↷</button>
+                    </div>
                     <label class="checkbox-pill">
                         <input type="checkbox" id="clockPreviewToggle" checked />
                         <span>Lockscreen Clock</span>
@@ -270,6 +274,15 @@
                         <strong id="weaveGuidanceTitle">Alternating crossings</strong>
                         <span id="weaveGuidanceText">Arabic strokes move in front of one letter and behind the next. Dots stay in front.</span>
                     </span>
+                    <button type="button" class="btn btn-xs" id="flipWeaveBtn" title="Invert which crossing starts in front">Flip</button>
+                </div>
+
+                <div class="variants-block">
+                    <div class="control-group-heading-row">
+                        <span class="field-label">Smart Composition Generator</span>
+                        <button type="button" class="reset-control" id="generateVariantsBtn">Regenerate 4</button>
+                    </div>
+                    <div class="variants-grid" id="variantsGrid"></div>
                 </div>
 
                 <div class="slider-block">
@@ -370,6 +383,31 @@
                     </div>
                     <input type="range" id="offsetSlider" aria-label="Arabic vertical position" min="-25" max="25" step="1" value="-2" />
                 </div>
+
+                <div class="type-size-grid">
+                    <div class="type-size-card slider-block">
+                        <div class="slider-header">
+                            <label class="slider-label" for="arOffsetXSlider">Horizontal shift</label>
+                            <span class="slider-val" id="arOffsetXVal">0%</span>
+                        </div>
+                        <input type="range" id="arOffsetXSlider" aria-label="Arabic horizontal position" min="-20" max="20" step="1" value="0" />
+                    </div>
+                    <div class="type-size-card slider-block">
+                        <div class="slider-header">
+                            <label class="slider-label" for="arAngleSlider">Arabic tilt</label>
+                            <span class="slider-val" id="arAngleVal">0°</span>
+                        </div>
+                        <input type="range" id="arAngleSlider" aria-label="Arabic rotation angle" min="-18" max="18" step="1" value="0" />
+                    </div>
+                </div>
+
+                <div class="slider-block">
+                    <div class="slider-header">
+                        <label class="slider-label" for="enTrackingSlider">English letter spacing</label>
+                        <span class="slider-val" id="enTrackingVal">0%</span>
+                    </div>
+                    <input type="range" id="enTrackingSlider" aria-label="English letter spacing" min="-4" max="20" step="1" value="0" />
+                </div>
             </section>
 
             <!-- 4. Color Palette & Backdrop -->
@@ -466,8 +504,10 @@
                     <label class="field-label" for="exportFormatSelect">Export Format</label>
                     <select id="exportFormatSelect" class="select-input" style="font-size: 12.5px;">
                         <option value="png">PNG — lossless (recommended)</option>
+                        <option value="png-transparent">PNG — transparent background</option>
                         <option value="jpg">JPG — smaller file</option>
                         <option value="webp">WebP — best compression</option>
+                        <option value="pdf">PDF — print-ready page</option>
                     </select>
                 </div>
 
@@ -526,6 +566,7 @@
 
     <script src="js/data.js"></script>
     <script src="js/engine.js"></script>
+    <script src="js/optimizer.js"></script>
     <script type="module" src="js/vector-engine.js" onerror="window.__khattVectorLoadFailed = true; window.dispatchEvent(new Event('khatt-vector-error'))"></script>
     <script src="js/tide-download.js"></script>
     <script src="js/app.js"></script>

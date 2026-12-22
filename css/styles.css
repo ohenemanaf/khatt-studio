@@ -541,7 +541,101 @@ body {
     line-height: 0;
 }
 
-/* Segmented Download Mode Toggle */
+/* Undo/Redo & Variation Generator */
+.history-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.btn-icon-sm {
+    padding: 4px 8px;
+    font-size: 13px;
+    line-height: 1.1;
+    min-width: 28px;
+}
+
+.btn-icon-sm:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.btn-xs {
+    padding: 4px 9px;
+    font-size: 11px;
+    flex-shrink: 0;
+}
+
+.variants-block {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.variants-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.variant-card {
+    border: 1px solid var(--border);
+    background: var(--bg-muted);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+
+.variant-card:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+}
+
+.variant-card.active {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+}
+
+.variant-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.variant-title {
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.variant-score {
+    font-size: 10px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #047857;
+}
+
+.variant-card.active .variant-score {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.variant-sub {
+    font-size: 10.5px;
+    opacity: 0.72;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .segmented-control {
     display: grid;
     grid-template-columns: 1fr 1fr;

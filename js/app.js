@@ -109,6 +109,8 @@
     function currentExportMeta() {
         const spec = DEVICES[state.device];
         const fmt = state.exportFormat;
+        const ext = fmt === 'png-transparent' ? 'png' : fmt;
+        const fmtLabel = fmt === 'png-transparent' ? 'Transparent PNG' : fmt.toUpperCase();
         const slug = (state.enText || 'khatt-wallpaper')
             .trim()
             .toLowerCase()
@@ -116,13 +118,13 @@
         if (state.exportMode === 'mockup') {
             const m = getMockupExportSize(state.device);
             return {
-                filename: `${slug}-${spec.id}-mockup-${m.width}x${m.height}.${fmt}`,
-                meta: `${spec.label} mockup · ${m.width}×${m.height} px · ${fmt.toUpperCase()}`,
+                filename: `${slug}-${spec.id}-mockup-${m.width}x${m.height}.${ext}`,
+                meta: `${spec.label} mockup · ${m.width}×${m.height} px · ${fmtLabel}`,
             };
         }
         return {
-            filename: `${slug}-${spec.id}-${spec.width}x${spec.height}.${fmt}`,
-            meta: `${spec.label} · ${spec.width}×${spec.height} px · ${fmt.toUpperCase()}`,
+            filename: `${slug}-${spec.id}-${spec.width}x${spec.height}.${ext}`,
+            meta: `${spec.label} · ${spec.width}×${spec.height} px · ${fmtLabel}`,
         };
     }
 
@@ -132,20 +134,103 @@
         return `${Math.max(1, Math.round(bytes / 1024))} KB`;
     }
 
+    function createImagePdfBlob(jpegBytes, imageWidth, imageHeight) {
+        const encoder = new TextEncoder();
+        const chunks = [];
+        const offsets = [0];
+        let byteLength = 0;
+        const appendBytes = (bytes) => {
+            chunks.push(bytes);
+            byteLength += bytes.length;
+        };
+        const appendText = (value) => appendBytes(encoder.encode(value));
+        const beginObject = (id) => {
+            offsets[id] = byteLength;
+            appendText(`${id} 0 obj\n`);
+        };
+        const pageWidth = imageWidth * 72 / 300;
+        const pageHeight = imageHeight * 72 / 300;
+        const content = `q\n${pageWidth.toFixed(3)} 0 0 ${pageHeight.toFixed(3)} 0 0 cm\n/Im0 Do\nQ\n`;
+        const contentBytes = encoder.encode(content);
+
+        appendText('%PDF-1.4\n');
+        beginObject(1);
+        appendText('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+        beginObject(2);
+        appendText('<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+        beginObject(3);
+        appendText(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth.toFixed(3)} ${pageHeight.toFixed(3)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+        beginObject(4);
+        appendText(`<< /Type /XObject /Subtype /Image /Width ${imageWidth} /Height ${imageHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`);
+        appendBytes(jpegBytes);
+        appendText('\nendstream\nendobj\n');
+        beginObject(5);
+        appendText(`<< /Length ${contentBytes.length} >>\nstream\n`);
+        appendBytes(contentBytes);
+        appendText('endstream\nendobj\n');
+
+        const xrefOffset = byteLength;
+        appendText('xref\n0 6\n0000000000 65535 f \n');
+        for (let id = 1; id <= 5; id++) appendText(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
+        appendText(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+        return new Blob(chunks, { type: 'application/pdf' });
+    }
+
+    function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
     function exportWallpaper() {
         return new Promise((resolve) => {
             try {
                 const spec = DEVICES[state.device];
                 const fmt = state.exportFormat;
                 const exportCanvas = document.createElement('canvas');
+                const isTransparent = fmt === 'png-transparent';
                 if (state.exportMode === 'mockup') {
                     renderMockupToCanvas(exportCanvas);
                 } else {
                     // Render at exact native resolution (e.g. 1290x2796 or 3840x2160) with zero clock overlay
-                    renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
+                    renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false, isTransparent);
                 }
 
                 const { filename } = currentExportMeta();
+                if (fmt === 'pdf') {
+                    const savePdf = async (jpegBlob) => {
+                        if (!jpegBlob) throw new Error('The wallpaper could not be encoded for PDF');
+                        const jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
+                        const pdfBlob = createImagePdfBlob(jpegBytes, exportCanvas.width, exportCanvas.height);
+                        downloadBlob(pdfBlob, filename);
+                        showToast(`Downloaded ${filename}`);
+                        resolve({ filename, sizeLabel: formatBytes(pdfBlob.size) });
+                    };
+                    if (exportCanvas.toBlob) {
+                        exportCanvas.toBlob((blob) => {
+                            savePdf(blob).catch((error) => {
+                                console.error('PDF export error:', error);
+                                showToast('PDF export failed — please try again');
+                                resolve({ filename: '', sizeLabel: 'HD' });
+                            });
+                        }, 'image/jpeg', 0.96);
+                    } else {
+                        fetch(exportCanvas.toDataURL('image/jpeg', 0.96))
+                            .then((response) => response.blob())
+                            .then(savePdf)
+                            .catch((error) => {
+                                console.error('PDF export error:', error);
+                                showToast('PDF export failed — please try again');
+                                resolve({ filename: '', sizeLabel: 'HD' });
+                            });
+                    }
+                    return;
+                }
                 const mime = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
                 const quality = fmt === 'jpg' ? 0.92 : undefined;
 
@@ -324,6 +409,10 @@
             es: state.enSizeScale,
             as: state.arSizeScale,
             o: state.offsetY,
+            ox: state.arOffsetX,
+            ang: state.arAngle,
+            tr: state.enTracking,
+            fl: state.weaveFlip,
             pk: state.pack,
             m: state.packMeta ? state.packMeta.meaning : null,
             label: state.packMeta ? state.packMeta.label : null,
@@ -350,6 +439,10 @@
         state.enSizeScale = typeof s.es === 'number' ? s.es : 100;
         state.arSizeScale = typeof s.as === 'number' ? s.as : 100;
         state.offsetY = typeof s.o === 'number' ? s.o : -2;
+        state.arOffsetX = typeof s.ox === 'number' ? s.ox : 0;
+        state.arAngle = typeof s.ang === 'number' ? s.ang : 0;
+        state.enTracking = typeof s.tr === 'number' ? s.tr : 0;
+        state.weaveFlip = Boolean(s.fl);
         state.pack = s.pk || 'custom';
         state.packKey = null;
         state.packMeta = (s.m || s.label) ? { label: s.label || 'Shared Design', meaning: s.m || '', status: 'verified' } : null;
@@ -366,6 +459,21 @@
         document.getElementById('arSizeVal').textContent = `${state.arSizeScale}%`;
         document.getElementById('offsetSlider').value = state.offsetY;
         document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
+        const oxEl = document.getElementById('arOffsetXSlider');
+        if (oxEl) {
+            oxEl.value = state.arOffsetX;
+            document.getElementById('arOffsetXVal').textContent = `${state.arOffsetX > 0 ? '+' : ''}${state.arOffsetX}%`;
+        }
+        const angEl = document.getElementById('arAngleSlider');
+        if (angEl) {
+            angEl.value = state.arAngle;
+            document.getElementById('arAngleVal').textContent = `${state.arAngle}°`;
+        }
+        const trEl = document.getElementById('enTrackingSlider');
+        if (trEl) {
+            trEl.value = state.enTracking;
+            document.getElementById('enTrackingVal').textContent = `${state.enTracking > 0 ? '+' : ''}${state.enTracking}%`;
+        }
         document.getElementById('arFontSelect').value = state.arFont;
         document.getElementById('enFontSelect').value = state.enFont;
         syncFontPairingButtons();
@@ -565,7 +673,7 @@
     // 12. UI Synchronization Helpers
     function updateDownloadLabels() {
         const spec = DEVICES[state.device];
-        const fmt = state.exportFormat.toUpperCase();
+        const fmt = state.exportFormat === 'png-transparent' ? 'TRANSPARENT PNG' : state.exportFormat.toUpperCase();
         if (state.exportMode === 'mockup') {
             const m = getMockupExportSize(state.device);
             document.getElementById('downloadStageLabel').textContent = `Download Mockup (${m.width}×${m.height})`;
@@ -1200,13 +1308,140 @@
                 renderLivePreview();
             });
 
+            document.getElementById('arOffsetXSlider').addEventListener('input', (e) => {
+                state.arOffsetX = Number(e.target.value);
+                document.getElementById('arOffsetXVal').textContent = `${state.arOffsetX > 0 ? '+' : ''}${state.arOffsetX}%`;
+                renderLivePreview();
+            });
+
+            document.getElementById('arAngleSlider').addEventListener('input', (e) => {
+                state.arAngle = Number(e.target.value);
+                document.getElementById('arAngleVal').textContent = `${state.arAngle}°`;
+                renderLivePreview();
+            });
+
+            document.getElementById('enTrackingSlider').addEventListener('input', (e) => {
+                state.enTracking = Number(e.target.value);
+                document.getElementById('enTrackingVal').textContent = `${state.enTracking > 0 ? '+' : ''}${state.enTracking}%`;
+                renderLivePreview();
+            });
+
+            document.getElementById('flipWeaveBtn').addEventListener('click', () => {
+                recordHistory();
+                state.weaveFlip = !state.weaveFlip;
+                renderLivePreview();
+                showToast(state.weaveFlip ? 'Weave crossing flipped (under-first)' : 'Weave crossing standard (over-first)');
+            });
+
+            // Undo / Redo history stack
+            const undoStack = [];
+            const redoStack = [];
+            let historyLocked = false;
+
+            function syncHistoryButtons() {
+                const u = document.getElementById('undoBtn');
+                const r = document.getElementById('redoBtn');
+                if (u) u.disabled = undoStack.length === 0;
+                if (r) r.disabled = redoStack.length === 0;
+            }
+
+            function recordHistory() {
+                if (historyLocked) return;
+                const snap = JSON.stringify(currentSnapshot());
+                if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
+                undoStack.push(snap);
+                if (undoStack.length > 30) undoStack.shift();
+                redoStack.length = 0;
+                syncHistoryButtons();
+            }
+
+            function undo() {
+                if (!undoStack.length) return;
+                redoStack.push(JSON.stringify(currentSnapshot()));
+                const prev = JSON.parse(undoStack.pop());
+                historyLocked = true;
+                applySnapshot(prev);
+                historyLocked = false;
+                syncHistoryButtons();
+                showToast('Undid change');
+            }
+
+            function redo() {
+                if (!redoStack.length) return;
+                undoStack.push(JSON.stringify(currentSnapshot()));
+                const next = JSON.parse(redoStack.pop());
+                historyLocked = true;
+                applySnapshot(next);
+                historyLocked = false;
+                syncHistoryButtons();
+                showToast('Redid change');
+            }
+
+            document.getElementById('undoBtn').addEventListener('click', undo);
+            document.getElementById('redoBtn').addEventListener('click', redo);
+
+            // Smart Composition Generator (4 ranked variations)
+            let variantSeed = 2026;
+            let activeVariantId = null;
+
+            function renderVariants() {
+                const grid = document.getElementById('variantsGrid');
+                if (!grid || !window.KhattOptimizer) return;
+                const variants = window.KhattOptimizer.generateCompositionVariants(state, variantSeed);
+                grid.innerHTML = '';
+                variants.forEach((v) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'variant-card' + (activeVariantId === v.id ? ' active' : '');
+                    btn.innerHTML = `
+                        <div class="variant-top">
+                            <span class="variant-title">${v.label}</span>
+                            <span class="variant-score">${v.score}</span>
+                        </div>
+                        <span class="variant-sub">${v.arFont.split(' ')[0]} · ${v.enFont.split(' ')[0]}</span>
+                    `;
+                    btn.addEventListener('click', () => {
+                        recordHistory();
+                        activeVariantId = v.id;
+                        state.weave = v.weave;
+                        state.arFont = v.arFont;
+                        state.enFont = v.enFont;
+                        state.enSizeScale = v.enSizeScale;
+                        state.arSizeScale = v.arSizeScale;
+                        state.offsetY = v.offsetY;
+                        state.arOffsetX = v.arOffsetX;
+                        state.arAngle = v.arAngle;
+                        state.enTracking = v.enTracking;
+                        state.kashida = v.kashida;
+                        state.weaveFlip = v.weaveFlip;
+                        applySnapshot(currentSnapshot());
+                        renderVariants();
+                        preloadCanvasFonts().then(renderLivePreview);
+                    });
+                    grid.appendChild(btn);
+                });
+            }
+
+            document.getElementById('generateVariantsBtn').addEventListener('click', () => {
+                variantSeed = (variantSeed * 1664525 + 1013904223) >>> 0;
+                activeVariantId = null;
+                renderVariants();
+                showToast('Generated 4 new ranked compositions');
+            });
+            renderVariants();
+
             document.getElementById('resetTypeBtn').addEventListener('click', () => {
+                recordHistory();
                 state.arFont = 'Noto Kufi Arabic';
                 state.enFont = 'Montserrat';
                 state.scale = 100;
                 state.enSizeScale = 100;
                 state.arSizeScale = 100;
                 state.offsetY = -2;
+                state.arOffsetX = 0;
+                state.arAngle = 0;
+                state.enTracking = 0;
+                state.weaveFlip = false;
                 document.getElementById('arFontSelect').value = state.arFont;
                 document.getElementById('enFontSelect').value = state.enFont;
                 document.getElementById('scaleSlider').value = state.scale;
@@ -1216,7 +1451,13 @@
                 document.getElementById('arSizeSlider').value = state.arSizeScale;
                 document.getElementById('arSizeVal').textContent = '100%';
                 document.getElementById('offsetSlider').value = state.offsetY;
-                document.getElementById('offsetVal').textContent = '+4%';
+                document.getElementById('offsetVal').textContent = '-2%';
+                document.getElementById('arOffsetXSlider').value = 0;
+                document.getElementById('arOffsetXVal').textContent = '0%';
+                document.getElementById('arAngleSlider').value = 0;
+                document.getElementById('arAngleVal').textContent = '0°';
+                document.getElementById('enTrackingSlider').value = 0;
+                document.getElementById('enTrackingVal').textContent = '0%';
                 syncFontPairingButtons();
                 preloadCanvasFonts().then(renderLivePreview);
             });
@@ -1339,14 +1580,33 @@
                 if (e.target === modal || e.target.id === 'modalCanvasWrap') closeModal();
             });
 
-            // Keyboard shortcuts (skip while typing or holding modifiers)
+            // Keyboard shortcuts (skip while typing or holding modifiers except Undo/Redo)
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     closeModal();
                     return;
                 }
+                const inField = e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+                if ((e.ctrlKey || e.metaKey) && !e.altKey && !inField) {
+                    const k = e.key.toLowerCase();
+                    if (k === 'z' && e.shiftKey) {
+                        e.preventDefault();
+                        redo();
+                        return;
+                    }
+                    if (k === 'z') {
+                        e.preventDefault();
+                        undo();
+                        return;
+                    }
+                    if (k === 'y') {
+                        e.preventDefault();
+                        redo();
+                        return;
+                    }
+                }
                 if (e.ctrlKey || e.metaKey || e.altKey) return;
-                if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+                if (inField) return;
                 const k = e.key.toLowerCase();
                 if (k === 'f') openModal();
                 else if (k === 'd') exportWallpaper();
