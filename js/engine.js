@@ -244,7 +244,127 @@ function shadeHex(hex, amt) {
     return rgbToHex((t - r) * p + r, (t - g) * p + g, (t - b) * p + b);
 }
 
+function formatEnglishText(text, enCase) {
+    const raw = (text || '').trim();
+    if (!raw) return '';
+    if (enCase === 'upper') return raw.toUpperCase();
+    if (enCase === 'lower') return raw.toLowerCase();
+    if (enCase === 'title') {
+        return raw.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+    }
+    return raw;
+}
+
+function getGrainPattern(ctx) {
+    if (!window.__khattGrainCanvas) {
+        const size = 160;
+        const tile = document.createElement('canvas');
+        tile.width = size;
+        tile.height = size;
+        const tctx = tile.getContext('2d');
+        const img = tctx.createImageData(size, size);
+        let seed = 133791;
+        const rand = () => {
+            seed |= 0;
+            seed = (seed + 0x6D2B79F5) | 0;
+            let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        for (let i = 0; i < img.data.length; i += 4) {
+            const v = rand() > 0.5 ? 255 : 0;
+            img.data[i] = v;
+            img.data[i + 1] = v;
+            img.data[i + 2] = v;
+            img.data[i + 3] = Math.floor(rand() * 145);
+        }
+        tctx.putImageData(img, 0, 0);
+        window.__khattGrainCanvas = tile;
+    }
+    return ctx.createPattern(window.__khattGrainCanvas, 'repeat');
+}
+
+function drawFilmGrain(ctx, W, H, amount) {
+    if (!amount || amount <= 0) return;
+    const pat = getGrainPattern(ctx);
+    if (!pat) return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, amount / 100) * 0.12;
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+}
+
 function drawBackdrop(ctx, W, H) {
+    if (state.bgStyle === 'photo') {
+        const img = window.__khattBgPhoto;
+        if (img && img.complete && img.naturalWidth > 0) {
+            const imgAspect = img.naturalWidth / img.naturalHeight;
+            const canvasAspect = W / H;
+            let drawW = W;
+            let drawH = H;
+            let dx = 0;
+            let dy = 0;
+            if (imgAspect > canvasAspect) {
+                drawH = H;
+                drawW = H * imgAspect;
+                dx = (W - drawW) / 2;
+            } else {
+                drawW = W;
+                drawH = W / imgAspect;
+                dy = (H - drawH) / 2;
+            }
+            ctx.save();
+            const blurPx = Math.max(0, (state.photoBlur || 0) * (Math.min(W, H) / 700));
+            if (blurPx > 0.2 && 'filter' in ctx) {
+                ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
+            }
+            const bleed = blurPx * 2.2;
+            ctx.drawImage(img, dx - bleed, dy - bleed, drawW + bleed * 2, drawH + bleed * 2);
+            ctx.restore();
+            const dimAlpha = Math.max(0, Math.min(0.92, (state.photoDim ?? 35) / 100));
+            if (dimAlpha > 0) {
+                const rgb = hexToRgb(state.bgColor);
+                ctx.fillStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${dimAlpha.toFixed(3)})`;
+                ctx.fillRect(0, 0, W, H);
+            }
+            return;
+        }
+        // Fallback to soft radial glow if no photo uploaded yet
+    }
+    if (state.bgStyle === 'aurora') {
+        const enRgb = hexToRgb(state.enColor);
+        const arRgb = hexToRgb(state.arColor);
+        ctx.fillStyle = state.bgColor;
+        ctx.fillRect(0, 0, W, H);
+
+        const maxD = Math.max(W, H);
+        const orbs = [
+            { x: W * 0.2, y: H * 0.18, r: maxD * 0.62, c: `rgba(${arRgb.r}, ${arRgb.g}, ${arRgb.b}, 0.22)` },
+            { x: W * 0.86, y: H * 0.34, r: maxD * 0.56, c: `rgba(${enRgb.r}, ${enRgb.g}, ${enRgb.b}, 0.26)` },
+            { x: W * 0.38, y: H * 0.86, r: maxD * 0.64, c: `rgba(${arRgb.r}, ${arRgb.g}, ${arRgb.b}, 0.16)` },
+            { x: W * 0.78, y: H * 0.82, r: maxD * 0.45, c: `rgba(255, 255, 255, 0.14)` },
+        ];
+        ctx.save();
+        for (const orb of orbs) {
+            const g = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, orb.r);
+            g.addColorStop(0, orb.c);
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, W, H);
+        }
+        ctx.restore();
+        return;
+    }
+    if (state.bgStyle === 'velvet') {
+        const g = ctx.createRadialGradient(W * 0.5, H * 0.48, Math.min(W, H) * 0.04, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+        g.addColorStop(0, shadeHex(state.bgColor, 0.16));
+        g.addColorStop(0.45, state.bgColor);
+        g.addColorStop(1, shadeHex(state.bgColor, -0.34));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+        return;
+    }
     if (state.bgStyle === 'parchment') {
         const g = ctx.createRadialGradient(W * 0.48, H * 0.44, Math.min(W, H) * 0.08, W * 0.5, H * 0.5, Math.max(W, H) * 0.85);
         g.addColorStop(0, shadeHex(state.bgColor, 0.22));
@@ -304,52 +424,32 @@ function drawBackdrop(ctx, W, H) {
 }
 
 function getArabicInkFill(ctx, arCx, arCy, spanW, arSize) {
-    if (state.arInkStyle === 'gold-leaf') {
+    const stops = window.INK_STYLES?.[state.arInkStyle];
+    if (stops && stops.length) {
         const g = ctx.createLinearGradient(arCx - spanW * 0.45, arCy - arSize * 0.7, arCx + spanW * 0.45, arCy + arSize * 0.7);
-        g.addColorStop(0, '#F5DF89');
-        g.addColorStop(0.28, '#C8922A');
-        g.addColorStop(0.52, '#7B520E');
-        g.addColorStop(0.76, '#E4BE55');
-        g.addColorStop(1, '#986917');
-        return g;
-    }
-    if (state.arInkStyle === 'burnished-bronze') {
-        const g = ctx.createLinearGradient(arCx - spanW * 0.45, arCy - arSize * 0.7, arCx + spanW * 0.45, arCy + arSize * 0.7);
-        g.addColorStop(0, '#E9C096');
-        g.addColorStop(0.32, '#9D5724');
-        g.addColorStop(0.55, '#54280B');
-        g.addColorStop(0.8, '#C88047');
-        g.addColorStop(1, '#7D4116');
-        return g;
-    }
-    if (state.arInkStyle === 'rose-gold') {
-        const g = ctx.createLinearGradient(arCx - spanW * 0.45, arCy - arSize * 0.7, arCx + spanW * 0.45, arCy + arSize * 0.7);
-        g.addColorStop(0, '#F7D2C8');
-        g.addColorStop(0.3, '#D58C7D');
-        g.addColorStop(0.56, '#8D4942');
-        g.addColorStop(0.8, '#ECC0B4');
-        g.addColorStop(1, '#A65B52');
-        return g;
-    }
-    if (state.arInkStyle === 'silver-foil') {
-        const g = ctx.createLinearGradient(arCx - spanW * 0.45, arCy - arSize * 0.7, arCx + spanW * 0.45, arCy + arSize * 0.7);
-        g.addColorStop(0, '#F8FAFC');
-        g.addColorStop(0.28, '#CBD5E1');
-        g.addColorStop(0.52, '#64748B');
-        g.addColorStop(0.76, '#E2E8F0');
-        g.addColorStop(1, '#94A3B8');
+        for (const [offset, color] of stops) g.addColorStop(offset, color);
         return g;
     }
     return state.arColor;
 }
 
+function getPatternStroke(bgLum, baseLight = 0.048, baseDark = 0.07) {
+    const opacityMult = ((state.patternOpacity ?? 45) / 45);
+    const alpha = Math.max(0.015, Math.min(0.32, (bgLum > 0.55 ? baseLight : baseDark) * opacityMult));
+    return bgLum > 0.55 ? `rgba(15, 23, 42, ${alpha.toFixed(3)})` : `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+}
+
+function getPatternScaleMult() {
+    return Math.max(0.6, Math.min(1.6, (state.patternScale ?? 100) / 100));
+}
+
 function drawArabesquePattern(ctx, W, H, bgLum) {
-    const tile = Math.max(96, Math.round(Math.min(W, H) * 0.16));
+    const tile = Math.max(70, Math.round(Math.min(W, H) * 0.16 * getPatternScaleMult()));
     const half = tile / 2;
     const outerR = half * 0.56;
     const innerR = outerR * 0.42;
     ctx.save();
-    ctx.strokeStyle = bgLum > 0.55 ? 'rgba(15, 23, 42, 0.048)' : 'rgba(255, 255, 255, 0.07)';
+    ctx.strokeStyle = getPatternStroke(bgLum, 0.048, 0.07);
     ctx.lineWidth = Math.max(1.2, W * 0.0014);
 
     for (let y = -tile; y < H + tile; y += tile) {
@@ -379,12 +479,100 @@ function drawArabesquePattern(ctx, W, H, bgLum) {
     ctx.restore();
 }
 
+function drawZelligePattern(ctx, W, H, bgLum) {
+    const tile = Math.max(72, Math.round(Math.min(W, H) * 0.15 * getPatternScaleMult()));
+    const half = tile / 2;
+    const r = half * 0.62;
+    ctx.save();
+    ctx.strokeStyle = getPatternStroke(bgLum, 0.055, 0.078);
+    ctx.lineWidth = Math.max(1.2, W * 0.0014);
+
+    for (let y = -tile; y < H + tile; y += tile) {
+        for (let x = -tile; x < W + tile; x += tile) {
+            const cx = x + half;
+            const cy = y + half;
+
+            // Two interlocking squares forming Moroccan Rub el Hizb star
+            ctx.beginPath();
+            ctx.rect(cx - r * 0.72, cy - r * 0.72, r * 1.44, r * 1.44);
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(Math.PI / 4);
+            ctx.strokeRect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
+            ctx.restore();
+
+            // Corner cross connectors
+            ctx.beginPath();
+            ctx.moveTo(x, cy);
+            ctx.lineTo(cx - r, cy);
+            ctx.moveTo(cx + r, cy);
+            ctx.lineTo(x + tile, cy);
+            ctx.moveTo(cx, y);
+            ctx.lineTo(cx, cy - r);
+            ctx.moveTo(cx, cy + r);
+            ctx.lineTo(cx, y + tile);
+            ctx.stroke();
+
+            // Inner diamond jewel
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - r * 0.34);
+            ctx.lineTo(cx + r * 0.34, cy);
+            ctx.lineTo(cx, cy + r * 0.34);
+            ctx.lineTo(cx - r * 0.34, cy);
+            ctx.closePath();
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
+}
+
+function drawGirihPattern(ctx, W, H, bgLum) {
+    const r = Math.max(36, Math.round(Math.min(W, H) * 0.075 * getPatternScaleMult()));
+    const dx = r * 1.5;
+    const dy = r * Math.sqrt(3);
+    ctx.save();
+    ctx.strokeStyle = getPatternStroke(bgLum, 0.052, 0.075);
+    ctx.lineWidth = Math.max(1.15, W * 0.0013);
+
+    for (let col = -1; col * dx < W + dx * 2; col++) {
+        for (let row = -1; row * dy < H + dy * 2; row++) {
+            const cx = col * dx;
+            const cy = row * dy + (Math.abs(col) % 2 === 1 ? dy / 2 : 0);
+
+            // Outer hexagon
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const a = (i * Math.PI) / 3;
+                const px = cx + Math.cos(a) * r;
+                const py = cy + Math.sin(a) * r;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.stroke();
+
+            // Inner 6-point hexagram lines
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const a1 = (i * Math.PI) / 3;
+                const a2 = ((i + 2) * Math.PI) / 3;
+                ctx.moveTo(cx + Math.cos(a1) * r * 0.56, cy + Math.sin(a1) * r * 0.56);
+                ctx.lineTo(cx + Math.cos(a2) * r * 0.56, cy + Math.sin(a2) * r * 0.56);
+            }
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
+}
+
 function drawIslamicPattern(ctx, W, H, bgLum) {
-    const tile = Math.max(80, Math.round(Math.min(W, H) * 0.13));
+    const tile = Math.max(68, Math.round(Math.min(W, H) * 0.13 * getPatternScaleMult()));
     const half = tile / 2;
     const r = half * 0.42;
     ctx.save();
-    ctx.strokeStyle = bgLum > 0.55 ? 'rgba(15, 23, 42, 0.045)' : 'rgba(255, 255, 255, 0.065)';
+    ctx.strokeStyle = getPatternStroke(bgLum, 0.045, 0.065);
     ctx.lineWidth = Math.max(1.5, W * 0.0016);
 
     for (let y = -tile; y < H + tile; y += tile) {
@@ -409,10 +597,12 @@ function drawIslamicPattern(ctx, W, H, bgLum) {
 }
 
 function drawStarPattern(ctx, W, H, bgLum) {
-    const tile = Math.max(90, Math.round(Math.min(W, H) * 0.17));
+    const tile = Math.max(76, Math.round(Math.min(W, H) * 0.17 * getPatternScaleMult()));
+    const strokeCol = getPatternStroke(bgLum, 0.05, 0.07);
+    const fillCol = getPatternStroke(bgLum, 0.035, 0.05);
     ctx.save();
-    ctx.strokeStyle = bgLum > 0.55 ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.07)';
-    ctx.fillStyle = bgLum > 0.55 ? 'rgba(15, 23, 42, 0.035)' : 'rgba(255, 255, 255, 0.05)';
+    ctx.strokeStyle = strokeCol;
+    ctx.fillStyle = fillCol;
     ctx.lineWidth = Math.max(1.2, W * 0.0012);
 
     for (let y = -tile; y < H + tile; y += tile) {
@@ -561,6 +751,49 @@ function drawOrnamentalFrame(ctx, W, H, bgLum) {
         drawCorner(W - inset, inset, -1, 1);
         drawCorner(inset, H - inset, 1, -1);
         drawCorner(W - inset, H - inset, -1, -1);
+    } else if (state.frame === 'manuscript') {
+        const inset = margin;
+        const inner = inset + Math.max(9, Math.round(Math.min(W, H) * 0.015));
+        const inner2 = inner + Math.max(5, Math.round(Math.min(W, H) * 0.008));
+
+        ctx.strokeRect(inset, inset, W - inset * 2, H - inset * 2);
+        ctx.strokeStyle = softStroke;
+        ctx.lineWidth = lw * 0.7;
+        ctx.strokeRect(inner, inner, W - inner * 2, H - inner * 2);
+        ctx.strokeStyle = baseStroke;
+        ctx.lineWidth = lw * 0.9;
+        ctx.strokeRect(inner2, inner2, W - inner2 * 2, H - inner2 * 2);
+
+        // Top & bottom Shamsa diamond-lotus medallions
+        const medR = Math.max(10, Math.round(Math.min(W, H) * 0.022));
+        const drawMedallion = (mx, my) => {
+            ctx.save();
+            ctx.translate(mx, my);
+            ctx.fillStyle = state.bgColor;
+            ctx.beginPath();
+            ctx.arc(0, 0, medR * 0.95, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = baseStroke;
+            ctx.lineWidth = lw * 0.9;
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const a = (i * Math.PI) / 4;
+                const rad = i % 2 === 0 ? medR * 1.15 : medR * 0.56;
+                const px = Math.cos(a) * rad;
+                const py = Math.sin(a) * rad;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.stroke();
+            ctx.fillStyle = baseStroke;
+            ctx.beginPath();
+            ctx.arc(0, 0, medR * 0.22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        };
+        drawMedallion(W / 2, inner);
+        drawMedallion(W / 2, H - inner);
     }
 
     ctx.restore();
@@ -655,12 +888,12 @@ function gregorianToHijri(date) {
 }
 
 function drawLockscreenClock(ctx, W, H, bgLum) {
-    if (state.device === 'square') return;
+    if (state.device === 'square' || state.device === 'poster') return;
     const now = new Date();
     const isLandscape = W > H;
     const topY = isLandscape ? H * 0.19 : H * 0.165;
     const dateSize = Math.round(Math.min(W, H) * 0.028);
-    const timeSize = Math.round(Math.min(W, H) * 0.145);
+    const timeSize = Math.round(Math.min(W, H) * (state.clockStyle === 'editorial' ? 0.155 : 0.145));
 
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -676,21 +909,442 @@ function drawLockscreenClock(ctx, W, H, bgLum) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = bgLum > 0.58 ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.9)';
+    const isLightBg = bgLum > 0.58;
+    ctx.fillStyle = isLightBg ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.9)';
+
+    const timeFont = state.clockStyle === 'editorial'
+        ? `700 ${timeSize}px "Playfair Display", Georgia, serif`
+        : state.clockStyle === 'minimal'
+            ? `400 ${timeSize}px "Plus Jakarta Sans", -apple-system, sans-serif`
+            : `800 ${timeSize}px "Plus Jakarta Sans", -apple-system, sans-serif`;
 
     ctx.font = `600 ${dateSize}px "Plus Jakarta Sans", -apple-system, sans-serif`;
     ctx.fillText(dateStr, W / 2, topY - timeSize * 0.68);
 
-    ctx.font = `800 ${timeSize}px "Plus Jakarta Sans", -apple-system, sans-serif`;
+    ctx.font = timeFont;
     ctx.fillText(timeStr, W / 2, topY);
+
+    // Subtle bottom iOS flashlight / camera quick-action icons on phone preview
+    if (state.device === 'phone') {
+        const btnR = Math.max(10, W * 0.056);
+        const btnY = H * 0.905;
+        const insetX = W * 0.145;
+        const drawQuickCircle = (bx) => {
+            ctx.beginPath();
+            ctx.arc(bx, btnY, btnR, 0, Math.PI * 2);
+            ctx.fillStyle = isLightBg ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.18)';
+            ctx.fill();
+            ctx.strokeStyle = isLightBg ? 'rgba(15, 23, 42, 0.18)' : 'rgba(255, 255, 255, 0.25)';
+            ctx.lineWidth = Math.max(1, W * 0.0025);
+            ctx.stroke();
+        };
+        drawQuickCircle(insetX);
+        drawQuickCircle(W - insetX);
+    }
+    ctx.restore();
+}
+
+function drawSafeZones(ctx, W, H, bgLum) {
+    ctx.save();
+    const color = bgLum > 0.55 ? 'rgba(3, 105, 161, 0.45)' : 'rgba(125, 211, 252, 0.55)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, Math.min(W, H) * 0.003);
+    ctx.setLineDash([6, 5]);
+
+    const mx = W * 0.08;
+    const my = H * 0.06;
+    ctx.strokeRect(mx, my, W - mx * 2, H - my * 2);
+
+    // Lockscreen clock clearance zone on phone/tablet/story
+    if (state.device === 'phone' || state.device === 'story') {
+        ctx.fillStyle = bgLum > 0.55 ? 'rgba(3, 105, 161, 0.06)' : 'rgba(125, 211, 252, 0.08)';
+        ctx.fillRect(W * 0.12, H * 0.08, W * 0.76, H * 0.18);
+        ctx.strokeRect(W * 0.12, H * 0.08, W * 0.76, H * 0.18);
+    }
+
+    // Center axis crosshairs
+    ctx.strokeStyle = bgLum > 0.55 ? 'rgba(3, 105, 161, 0.22)' : 'rgba(125, 211, 252, 0.26)';
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 0);
+    ctx.lineTo(W / 2, H);
+    ctx.moveTo(0, H / 2);
+    ctx.lineTo(W, H / 2);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawSnapGuides(ctx, W, H, guides) {
+    if (!guides || (!guides.snapX && !guides.snapY)) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(236, 72, 153, 0.85)';
+    ctx.lineWidth = Math.max(1.2, Math.min(W, H) * 0.004);
+    ctx.setLineDash([4, 4]);
+    if (guides.snapX) {
+        ctx.beginPath();
+        ctx.moveTo(W / 2, 0);
+        ctx.lineTo(W / 2, H);
+        ctx.stroke();
+    }
+    if (guides.snapY) {
+        const cy = state.device === 'phone' ? H * 0.53 : H * 0.50;
+        ctx.beginPath();
+        ctx.moveTo(0, cy);
+        ctx.lineTo(W, cy);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function escapeXml(str) {
+    return String(str || '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
+    }[ch]));
+}
+
+function buildSvgExtras(W, H, bgLum, subtitleY, maxSubW) {
+    let backdrop = '';
+    const bg = state.bgColor;
+    if (state.bgStyle === 'radial') {
+        backdrop = `<defs><radialGradient id="ks-bg-grad" cx="50%" cy="30%" r="80%"><stop offset="0%" stop-color="${shadeHex(bg, 0.18)}"/><stop offset="100%" stop-color="${shadeHex(bg, -0.12)}"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#ks-bg-grad)"/>`;
+    } else if (state.bgStyle === 'linear') {
+        backdrop = `<defs><linearGradient id="ks-bg-grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${shadeHex(bg, 0.14)}"/><stop offset="55%" stop-color="${bg}"/><stop offset="100%" stop-color="${shadeHex(bg, -0.16)}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#ks-bg-grad)"/>`;
+    } else if (state.bgStyle === 'velvet') {
+        backdrop = `<defs><radialGradient id="ks-bg-grad" cx="50%" cy="48%" r="78%"><stop offset="0%" stop-color="${shadeHex(bg, 0.16)}"/><stop offset="45%" stop-color="${bg}"/><stop offset="100%" stop-color="${shadeHex(bg, -0.34)}"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#ks-bg-grad)"/>`;
+    } else if (state.bgStyle === 'aurora') {
+        backdrop = `<defs>
+            <radialGradient id="ks-orb-1" cx="20%" cy="18%" r="60%"><stop offset="0%" stop-color="${state.arColor}" stop-opacity="0.22"/><stop offset="100%" stop-color="${bg}" stop-opacity="0"/></radialGradient>
+            <radialGradient id="ks-orb-2" cx="86%" cy="34%" r="55%"><stop offset="0%" stop-color="${state.enColor}" stop-opacity="0.26"/><stop offset="100%" stop-color="${bg}" stop-opacity="0"/></radialGradient>
+            <radialGradient id="ks-orb-3" cx="38%" cy="86%" r="62%"><stop offset="0%" stop-color="${state.arColor}" stop-opacity="0.16"/><stop offset="100%" stop-color="${bg}" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect width="${W}" height="${H}" fill="${bg}"/>
+        <rect width="${W}" height="${H}" fill="url(#ks-orb-1)"/>
+        <rect width="${W}" height="${H}" fill="url(#ks-orb-2)"/>
+        <rect width="${W}" height="${H}" fill="url(#ks-orb-3)"/>`;
+    } else {
+        backdrop = `<rect width="${W}" height="${H}" fill="${bg}"/>`;
+    }
+
+    if (state.pattern && state.pattern !== 'none') {
+        const stroke = getPatternStroke(bgLum, 0.05, 0.075);
+        const lw = Math.max(1.2, W * 0.0014);
+        const scaleMult = getPatternScaleMult();
+        const tile = Math.max(70, Math.round(Math.min(W, H) * 0.14 * scaleMult));
+        const half = tile / 2;
+        const r = half * 0.48;
+        let patContent = '';
+        if (state.pattern === 'arabesque') {
+            const outerR = half * 0.56, innerR = outerR * 0.42;
+            const pts = Array.from({ length: 16 }, (_, i) => {
+                const a = (i * Math.PI) / 8;
+                const rad = i % 2 === 0 ? outerR : innerR;
+                return `${(half + Math.cos(a) * rad).toFixed(1)},${(half + Math.sin(a) * rad).toFixed(1)}`;
+            }).join(' ');
+            patContent = `<polygon points="${pts}"/><circle cx="${half}" cy="${half}" r="${(innerR * 0.48).toFixed(1)}"/>`;
+        } else if (state.pattern === 'stars') {
+            const sr = tile * 0.16;
+            patContent = `<polygon points="${half},${half - sr} ${half + sr * 0.1},${half - sr * 0.1} ${half + sr},${half} ${half + sr * 0.1},${half + sr * 0.1} ${half},${half + sr} ${half - sr * 0.1},${half + sr * 0.1} ${half - sr},${half} ${half - sr * 0.1},${half - sr * 0.1}"/>`;
+        } else {
+            patContent = `<rect x="${half - r}" y="${half - r}" width="${r * 2}" height="${r * 2}"/><rect x="${half - r}" y="${half - r}" width="${r * 2}" height="${r * 2}" transform="rotate(45 ${half} ${half})"/><circle cx="${half}" cy="${half}" r="${(half * 0.82).toFixed(1)}"/>`;
+        }
+        backdrop += `<defs><pattern id="ks-pat" width="${tile}" height="${tile}" patternUnits="userSpaceOnUse"><g fill="none" stroke="${stroke}" stroke-width="${lw.toFixed(2)}">${patContent}</g></pattern></defs><rect width="${W}" height="${H}" fill="url(#ks-pat)"/>`;
+    }
+
+    let frame = '';
+    if (state.frame && state.frame !== 'none') {
+        const rgb = hexToRgb(state.arColor);
+        const stroke = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.24)` : 'rgba(255,255,255,0.24)';
+        const soft = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.12)` : 'rgba(255,255,255,0.12)';
+        const margin = Math.round(Math.min(W, H) * 0.055);
+        const lw = Math.max(1.2, Math.min(W, H) * 0.0022);
+        const inner = margin + Math.max(8, Math.round(Math.min(W, H) * 0.014));
+        if (state.frame === 'hairline' || state.frame === 'manuscript') {
+            frame = `<g fill="none"><rect x="${margin}" y="${margin}" width="${W - margin * 2}" height="${H - margin * 2}" stroke="${stroke}" stroke-width="${lw.toFixed(2)}"/><rect x="${inner}" y="${inner}" width="${W - inner * 2}" height="${H - inner * 2}" stroke="${soft}" stroke-width="${(lw * 0.75).toFixed(2)}"/></g>`;
+        } else if (state.frame === 'double-arch') {
+            const left = margin, right = W - margin, bottom = H - margin, top = margin;
+            const archR = Math.min((right - left) * 0.5, (bottom - top) * 0.28);
+            const sy = top + archR * 1.18;
+            const d = `M ${left} ${bottom} L ${left} ${sy} Q ${left} ${top + (sy - top) * 0.28} ${W / 2} ${top} Q ${right} ${top + (sy - top) * 0.28} ${right} ${sy} L ${right} ${bottom} Z`;
+            frame = `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${lw.toFixed(2)}"/>`;
+        } else if (state.frame === 'corners') {
+            const arm = Math.max(24, Math.round(Math.min(W, H) * 0.095));
+            const i = margin;
+            frame = `<g fill="none" stroke="${stroke}" stroke-width="${lw.toFixed(2)}"><path d="M${i + arm} ${i}H${i}V${i + arm}"/><path d="M${W - i - arm} ${i}H${W - i}V${i + arm}"/><path d="M${i + arm} ${H - i}H${i}V${H - i - arm}"/><path d="M${W - i - arm} ${H - i}H${W - i}V${H - i - arm}"/></g>`;
+        }
+    }
+
+    let subtitle = '';
+    if (state.showSubtitle) {
+        const text = (state.subtitleCustom ? state.subtitleText : getAutoSubtitle()).trim();
+        if (text) {
+            const fontSize = Math.max(11, Math.round(Math.min(W, H) * 0.025));
+            const rgb = hexToRgb(state.arColor);
+            const fill = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.72)` : 'rgba(255,255,255,0.78)';
+            const ruleW = Math.min(maxSubW * 0.22, fontSize * 3.8);
+            subtitle = `<g id="subtitle-layer"><line x1="${(W / 2 - ruleW / 2).toFixed(1)}" y1="${(subtitleY - fontSize * 0.9).toFixed(1)}" x2="${(W / 2 + ruleW / 2).toFixed(1)}" y2="${(subtitleY - fontSize * 0.9).toFixed(1)}" stroke="${fill}" stroke-opacity="0.38" stroke-width="${Math.max(1, fontSize * 0.06).toFixed(1)}"/><text x="${W / 2}" y="${subtitleY.toFixed(1)}" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-weight="600" font-size="${fontSize}" fill="${fill}">${escapeXml(text)}</text></g>`;
+        }
+    }
+
+    if (state.layoutMode === 'emblem') {
+        const rad = Math.min(W, H) * 0.34;
+        const rgb = hexToRgb(state.arColor);
+        const col = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.28)` : 'rgba(255,255,255,0.32)';
+        const lw = Math.max(1.2, Math.min(W, H) * 0.0024);
+        const cyM = state.device === 'phone' ? H * 0.53 : H * 0.50;
+        frame += `<g id="emblem-seal" fill="none" stroke="${col}"><circle cx="${W / 2}" cy="${cyM}" r="${rad.toFixed(1)}" stroke-width="${lw.toFixed(2)}"/><circle cx="${W / 2}" cy="${cyM}" r="${(rad * 0.93).toFixed(1)}" stroke-width="${(lw * 0.65).toFixed(2)}" stroke-dasharray="6 6"/></g>`;
+    }
+
+    const eyeText = (state.eyebrowText || '').trim();
+    if (eyeText) {
+        const eyeSize = Math.max(10, Math.round(Math.min(W, H) * 0.02));
+        const rgb = hexToRgb(state.arColor);
+        const fill = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.65)` : 'rgba(255,255,255,0.75)';
+        const eyeY = state.device === 'phone' ? H * 0.32 : H * 0.21;
+        subtitle += `<text id="eyebrow-layer" x="${W / 2}" y="${eyeY.toFixed(1)}" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-weight="700" letter-spacing="${(eyeSize * 0.22).toFixed(1)}" font-size="${eyeSize}" fill="${fill}">${escapeXml(eyeText.toUpperCase())}</text>`;
+    }
+
+    return { backdrop, frame, subtitle };
+}
+
+// WCAG 2.1 Contrast Ratio Helpers
+function srgbLinear(c) {
+    const n = c / 255;
+    return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+}
+
+function relativeLuminance(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    return 0.2126 * srgbLinear(r) + 0.7152 * srgbLinear(g) + 0.0722 * srgbLinear(b);
+}
+
+function getContrastRatio(hexA, hexB) {
+    const l1 = relativeLuminance(hexA);
+    const l2 = relativeLuminance(hexB);
+    const hi = Math.max(l1, l2);
+    const lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+}
+
+function getContrastGrade(ratio) {
+    if (ratio >= 7) return { grade: 'AAA', level: 'good' };
+    if (ratio >= 4.5) return { grade: 'AA', level: 'good' };
+    if (ratio >= 3) return { grade: 'AA Large', level: 'ok' };
+    return { grade: 'Low', level: 'low' };
+}
+window.getContrastRatio = getContrastRatio;
+window.getContrastGrade = getContrastGrade;
+
+function easeMotion(t) {
+    const c = Math.max(0, Math.min(1, t));
+    return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
+}
+
+function drawEmblemMedallion(ctx, cx, cy, rad, bgLum) {
+    const rgb = hexToRgb(state.arColor);
+    const stroke = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.32)` : 'rgba(255,255,255,0.34)';
+    const soft = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.14)` : 'rgba(255,255,255,0.16)';
+    const lw = Math.max(1.2, rad * 0.0085);
+
+    ctx.save();
+    // Soft translucent disc fill
+    const g = ctx.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad);
+    g.addColorStop(0, bgLum > 0.55 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.06)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer double seal ring
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = soft;
+    ctx.lineWidth = lw * 0.7;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad * 0.94, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 16 subtle compass notches
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lw * 0.75;
+    for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8;
+        const r0 = i % 2 === 0 ? rad * 0.92 : rad * 0.955;
+        const r1 = rad * 1.025;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+        ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.stroke();
+    }
+
+    // 4 cardinal diamond studs
+    ctx.fillStyle = stroke;
+    const d = Math.max(3, rad * 0.025);
+    [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((a) => {
+        const sx = cx + Math.cos(a) * rad * 1.025;
+        const sy = cy + Math.sin(a) * rad * 1.025;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - d);
+        ctx.lineTo(sx + d, sy);
+        ctx.lineTo(sx, sy + d);
+        ctx.lineTo(sx - d, sy);
+        ctx.closePath();
+        ctx.fill();
+    });
+    ctx.restore();
+}
+
+function drawFlourish(ctx, cx, cy, spanW, blockH, W, H, bgLum, layer = 'front') {
+    const mode = state.flourish || 'none';
+    if (mode === 'none') return;
+    const rgb = hexToRgb(state.arColor);
+    const col = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.34)` : 'rgba(255,255,255,0.38)';
+    const soft = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.16)` : 'rgba(255,255,255,0.18)';
+    const lw = Math.max(1.1, Math.min(W, H) * 0.0024);
+
+    if (mode === 'shamsa-halo') {
+        if (layer !== 'back') return;
+        const rOuter = Math.max(spanW, blockH) * 0.62;
+        const rInner = rOuter * 0.72;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = soft;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (let i = 0; i < 32; i++) {
+            const a = (i * Math.PI) / 16;
+            const r = i % 2 === 0 ? rOuter : rInner;
+            const x = Math.cos(a) * r;
+            const y = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, rInner * 0.86, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        return;
+    }
+
+    if (layer !== 'front') return;
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = lw;
+
+    if (mode === 'diamond-rule') {
+        const halfRule = Math.min(W * 0.28, Math.max(40, spanW * 0.36));
+        const d = Math.max(3, lw * 2.2);
+        const yTop = cy - blockH * 0.56 - Math.max(14, H * 0.02);
+        const yBot = cy + blockH * 0.56 + Math.max(14, H * 0.02);
+        [yTop, yBot].forEach((y) => {
+            ctx.beginPath();
+            ctx.moveTo(cx - halfRule, y);
+            ctx.lineTo(cx - d * 2.2, y);
+            ctx.moveTo(cx + d * 2.2, y);
+            ctx.lineTo(cx + halfRule, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx, y - d);
+            ctx.lineTo(cx + d, y);
+            ctx.lineTo(cx, y + d);
+            ctx.lineTo(cx - d, y);
+            ctx.closePath();
+            ctx.fill();
+        });
+    } else if (mode === 'crescent-star') {
+        const r = Math.max(10, Math.min(W, H) * 0.036);
+        const oy = cy - blockH * 0.62 - r * 1.3;
+        ctx.save();
+        ctx.translate(cx, oy);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0.35 * Math.PI, 1.75 * Math.PI, false);
+        ctx.arc(r * 0.32, -r * 0.08, r * 0.78, 1.68 * Math.PI, 0.42 * Math.PI, true);
+        ctx.closePath();
+        ctx.fill();
+        // Tiny 8-point star beside crescent
+        const sx = r * 0.68;
+        const sy = -r * 0.36;
+        const sr = r * 0.28;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const rad = i % 2 === 0 ? sr : sr * 0.38;
+            if (i === 0) ctx.moveTo(sx + Math.cos(a) * rad, sy + Math.sin(a) * rad);
+            else ctx.lineTo(sx + Math.cos(a) * rad, sy + Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    } else if (mode === 'brackets') {
+        const padX = Math.min(W * 0.43, spanW * 0.54 + Math.max(18, W * 0.025));
+        const halfH = Math.min(H * 0.24, Math.max(28, blockH * 0.48));
+        const tick = Math.max(10, halfH * 0.22);
+        const d = Math.max(2.5, lw * 1.8);
+        [-1, 1].forEach((dir) => {
+            const x = cx + dir * padX;
+            ctx.beginPath();
+            ctx.moveTo(x - dir * tick, cy - halfH);
+            ctx.lineTo(x, cy - halfH);
+            ctx.lineTo(x, cy + halfH);
+            ctx.lineTo(x - dir * tick, cy + halfH);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x, cy - d);
+            ctx.lineTo(x + dir * d, cy);
+            ctx.lineTo(x, cy + d);
+            ctx.lineTo(x - dir * d, cy);
+            ctx.closePath();
+            ctx.fill();
+        });
+    }
+    ctx.restore();
+}
+
+function drawEyebrow(ctx, cx, y, maxWidth, W, H, bgLum) {
+    const raw = (state.eyebrowText || '').trim();
+    if (!raw) return;
+    const text = raw.toUpperCase();
+    const fontSize = Math.max(10, Math.round(Math.min(W, H) * 0.021));
+    const rgb = hexToRgb(state.arColor);
+    ctx.save();
+    ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.65)` : 'rgba(255,255,255,0.74)';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(fontSize * 0.24).toFixed(1)}px`;
+    const clipped = text.slice(0, 60);
+    ctx.fillText(clipped, cx, y, maxWidth);
+    ctx.restore();
+}
+
+function drawMotionShimmer(ctx, W, H, t) {
+    const pos = -0.35 + t * 1.7;
+    const cx = pos * W;
+    const band = Math.max(W, H) * 0.22;
+    const g = ctx.createLinearGradient(cx - band, 0, cx + band, H * 0.45);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.06)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.22)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.06)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
     ctx.restore();
 }
 
 /**
  * Renders the bilingual wallpaper onto any HTML5 Canvas at exact logical dimensions (W x H)
- * with high-DPI supersampling and anti-aliased clipping paths.
+ * with high-DPI supersampling, multi-layout compositor, flourishes, and optional motion frame.
  */
-function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includeClock, transparent = false) {
+function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includeClock, transparent = false, options = null) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -703,6 +1357,16 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         canvas.height = pixelH;
     }
 
+    const skipVector = Boolean(options?.skipVector);
+    const recordCrossings = options?.recordCrossings !== false;
+    const includeGuides = Boolean(options?.includeGuides);
+    const snapGuides = options?.snapGuides || null;
+    const anim = options?.anim || null;
+    const tAnim = anim ? Math.max(0, Math.min(1, anim.t)) : 0;
+    const isRise = Boolean(anim && anim.preset === 'kinetic-rise');
+    const isShimmer = Boolean(anim && (anim.preset === 'shimmer-foil' || anim.preset === 'ink-reveal'));
+    const riseProgress = isRise ? easeMotion(Math.min(1, tAnim / 0.55)) : 1;
+
     ctx.save();
     ctx.scale(renderScale, renderScale);
     ctx.imageSmoothingEnabled = true;
@@ -711,28 +1375,26 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
     const W = logicalW;
     const H = logicalH;
 
+    if (recordCrossings) window.__khattFallbackCrossings = [];
+
     let bgLum = 0.85;
     if (transparent) {
         ctx.clearRect(0, 0, W, H);
     } else {
-        // 1. Backdrop (solid / radial / linear)
         drawBackdrop(ctx, W, H);
-
         const rgb = hexToRgb(state.bgColor);
         bgLum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
 
-        // 2. Optional Geometric / Starfield / Arabesque Pattern & Ornamental Frame
-        if (state.pattern === 'geometric') {
-            drawIslamicPattern(ctx, W, H, bgLum);
-        } else if (state.pattern === 'stars') {
-            drawStarPattern(ctx, W, H, bgLum);
-        } else if (state.pattern === 'arabesque') {
-            drawArabesquePattern(ctx, W, H, bgLum);
-        }
+        if (state.pattern === 'geometric') drawIslamicPattern(ctx, W, H, bgLum);
+        else if (state.pattern === 'stars') drawStarPattern(ctx, W, H, bgLum);
+        else if (state.pattern === 'arabesque') drawArabesquePattern(ctx, W, H, bgLum);
+        else if (state.pattern === 'zellige') drawZelligePattern(ctx, W, H, bgLum);
+        else if (state.pattern === 'girih') drawGirihPattern(ctx, W, H, bgLum);
         drawOrnamentalFrame(ctx, W, H, bgLum);
     }
 
-    const enStr = (state.enText || '').trim();
+    const layoutMode = state.layoutMode || 'interlocked';
+    const enStr = formatEnglishText(state.enText, state.enCase);
     const arStr = applyKashida(state.arBaseText, state.kashida);
 
     if (enStr || arStr) {
@@ -740,20 +1402,39 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         const scaleMult = state.scale / 100;
         const enSizeMult = (state.enSizeScale || 100) / 100;
         const arSizeMult = (state.arSizeScale || 100) / 100;
-        const maxSpanW = isLandscape ? W * 0.66 : W * 0.80;
-
         const cx = W / 2;
         const cy = state.device === 'phone' ? H * 0.53 : H * 0.50;
-        const arCx = cx + (W * ((state.arOffsetX || 0) / 100));
-        const arCy = cy + (H * (state.offsetY / 100));
+
+        // Emblem seal constrains calligraphy neatly inside concentric circle
+        const emblemRad = Math.min(W, H) * 0.34;
+        if (layoutMode === 'emblem') {
+            drawEmblemMedallion(ctx, cx, cy, emblemRad, bgLum);
+        }
+
+        const maxSpanW = layoutMode === 'emblem'
+            ? emblemRad * 1.48
+            : (isLandscape ? W * 0.66 : W * 0.80);
+
+        const arOffsetXPx = W * ((state.arOffsetX || 0) / 100);
+        const arOffsetYPx = H * (state.offsetY / 100);
         const arAngleRad = ((state.arAngle || 0) * Math.PI) / 180;
         const flipOffset = state.weaveFlip ? 1 : 0;
+        const enOpacity = Math.max(20, Math.min(100, state.enOpacity ?? 100));
+        const arGlow = Math.max(0, Math.min(100, state.arGlow ?? 0));
 
-        // Measure & fit English typography (including real glyph cap/baseline metrics)
+        // Optional kinetic rise offset
+        const riseOffsetY = isRise ? (1 - riseProgress) * Math.min(W, H) * 0.08 : 0;
+
+        // Measure & fit English typography
         const enSpec = getFontSpec(state.enFont, 'en');
-        let enSize = Math.round((isLandscape ? H * 0.22 : W * 0.21) * scaleMult * enSizeMult);
+        const enBaseRatio = layoutMode === 'stacked'
+            ? (isLandscape ? H * 0.11 : W * 0.105)
+            : layoutMode === 'vertical'
+                ? (isLandscape ? H * 0.13 : W * 0.145)
+                : (isLandscape ? H * 0.22 : W * 0.21);
+        let enSize = Math.round(enBaseRatio * scaleMult * enSizeMult);
         const enWeight = enSpec.weight;
-        const baseTracking = enSpec.tracking;
+        const baseTracking = layoutMode === 'stacked' ? enSpec.tracking + 0.16 : enSpec.tracking;
         const letterSpacing = enSize * (baseTracking + ((state.enTracking || 0) / 100));
 
         const measureEnLetters = (fontSize, spacing) => {
@@ -781,20 +1462,34 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         let enMetrics = { chars: [], widths: [], totalW: 0, maxAsc: 0, maxDesc: 0 };
         if (enStr) {
             enMetrics = measureEnLetters(enSize, letterSpacing);
-            if (enMetrics.totalW > maxSpanW) {
+            if (layoutMode === 'vertical') {
+                const maxColH = isLandscape ? H * 0.64 : H * 0.56;
+                const estColH = enMetrics.chars.length * enSize * 1.02;
+                if (estColH > maxColH) {
+                    const ratio = maxColH / estColH;
+                    enSize = Math.max(14, Math.floor(enSize * ratio));
+                    enMetrics = measureEnLetters(enSize, letterSpacing * ratio);
+                }
+            } else if (enMetrics.totalW > maxSpanW) {
                 const ratio = maxSpanW / enMetrics.totalW;
                 enSize = Math.max(14, Math.floor(enSize * ratio));
                 enMetrics = measureEnLetters(enSize, letterSpacing * ratio);
             }
         }
 
-        // Measure & fit Arabic calligraphy (supports balanced multi-line wrap for long verses)
+        // Measure & fit Arabic calligraphy
         const arSpec = getFontSpec(state.arFont, 'ar');
         const arWeight = arSpec.weight;
-        let arSize = Math.round((enStr ? enSize * 1.24 : (isLandscape ? H * 0.18 : W * 0.15) * scaleMult) * arSizeMult);
+        let arSize = Math.round((
+            layoutMode === 'stacked'
+                ? (isLandscape ? H * 0.19 : W * 0.17) * scaleMult
+                : layoutMode === 'vertical'
+                    ? (isLandscape ? H * 0.21 : W * 0.19) * scaleMult
+                    : (enStr ? enSize * 1.24 : (isLandscape ? H * 0.18 : W * 0.15) * scaleMult)
+        ) * arSizeMult);
         let arWidth = 0;
         let arLines = arStr ? [arStr] : [];
-        const maxArW = maxSpanW * (enStr ? 1.12 : 1.0);
+        const maxArW = maxSpanW * (enStr && layoutMode !== 'emblem' ? 1.12 : 1.0);
         const shouldWrapAr = Boolean(arStr && (!enStr || arStr.split(/\s+/).length >= 4));
 
         if (arStr) {
@@ -828,58 +1523,112 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         const arLineHeight = arSize * 1.38;
         const arBlockH = arLines.length > 1 ? (arLines.length - 1) * arLineHeight + arSize : arSize;
 
+        // Determine layout centers
+        const stackGap = layoutMode === 'stacked' ? Math.max(arBlockH * 0.42, enSize * 0.95) + Math.max(14, H * 0.018) : 0;
+        const enCenterY = layoutMode === 'stacked' && arStr ? cy + stackGap * 0.56 : cy;
+        const arCx = cx + arOffsetXPx;
+        const arCy = (layoutMode === 'stacked' && enStr ? cy - stackGap * 0.54 : cy) + arOffsetYPx;
+
+        // Build English letter boxes (horizontal or vertical spine)
         const actualSpacing = enMetrics.chars.length > 1
             ? (enMetrics.totalW - enMetrics.widths.reduce((a, b) => a + b, 0)) / (enMetrics.chars.length - 1)
             : 0;
-
-        // Compute bounding boxes for every individual English letter
-        // Track non-space letter index so spaces never break alternating weave parity
         const letterBoxes = [];
         if (enMetrics.chars.length > 0) {
-            let cursorX = cx - enMetrics.totalW / 2;
-            let letterOrdinal = 0;
-            enMetrics.chars.forEach((ch, idx) => {
-                const w = enMetrics.widths[idx];
-                const isSpace = !ch.trim();
-                letterBoxes.push({
-                    char: ch,
-                    x: cursorX,
-                    centerX: cursorX + w / 2,
-                    width: w,
-                    height: enSize,
-                    isSpace,
-                    ordinal: isSpace ? -1 : letterOrdinal++,
+            if (layoutMode === 'vertical') {
+                const nonSpace = enMetrics.chars.filter((c) => c.trim());
+                const stepY = enSize * 0.96;
+                const totalH = (nonSpace.length - 1) * stepY;
+                let idxV = 0;
+                enMetrics.chars.forEach((ch, idx) => {
+                    const isSpace = !ch.trim();
+                    if (isSpace) return;
+                    const w = enMetrics.widths[idx];
+                    const letterY = cy - totalH / 2 + idxV * stepY;
+                    letterBoxes.push({
+                        char: ch,
+                        x: cx - w / 2,
+                        centerX: cx,
+                        centerY: letterY,
+                        width: w,
+                        height: enSize,
+                        isSpace: false,
+                        ordinal: idxV++,
+                    });
                 });
-                cursorX += w + actualSpacing;
-            });
+            } else {
+                let cursorX = cx - enMetrics.totalW / 2;
+                let letterOrdinal = 0;
+                enMetrics.chars.forEach((ch, idx) => {
+                    const w = enMetrics.widths[idx];
+                    const isSpace = !ch.trim();
+                    letterBoxes.push({
+                        char: ch,
+                        x: cursorX,
+                        centerX: cursorX + w / 2,
+                        centerY: enCenterY,
+                        width: w,
+                        height: enSize,
+                        isSpace,
+                        ordinal: isSpace ? -1 : letterOrdinal++,
+                    });
+                    cursorX += w + actualSpacing;
+                });
+            }
         }
+
+        // Compute visual composition bounds for flourishes, eyebrow, subtitle
+        const compSpanW = Math.max(arWidth, layoutMode === 'vertical' ? enSize * 1.4 : enMetrics.totalW, arSize * 2);
+        const compBlockH = layoutMode === 'stacked'
+            ? (arBlockH + enSize + stackGap)
+            : layoutMode === 'vertical'
+                ? Math.max(arBlockH, letterBoxes.length * enSize * 0.96)
+                : Math.max(arBlockH, enSize * 1.1);
+
+        // Background-layer flourish (e.g. Shamsa sunburst behind typography)
+        drawFlourish(ctx, cx, cy, compSpanW, compBlockH, W, H, bgLum, 'back');
+
+        ctx.save();
+        if (isRise) {
+            ctx.globalAlpha = riseProgress;
+            ctx.translate(0, riseOffsetY);
+        }
+
+        const enStyle = state.enStyle || 'solid';
+        const enOutlineW = Math.max(1.5, enSize * 0.048);
+        const enAlpha = enOpacity / 100;
+
+        const paintEnglishChars = (targetCtx, charsToDraw, alphaOverride = enAlpha) => {
+            targetCtx.save();
+            targetCtx.globalAlpha = alphaOverride;
+            targetCtx.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
+            targetCtx.textAlign = 'center';
+            targetCtx.textBaseline = 'middle';
+            if (enStyle === 'shadow') {
+                targetCtx.shadowColor = 'rgba(0, 0, 0, 0.24)';
+                targetCtx.shadowBlur = Math.max(2, enSize * 0.085);
+                targetCtx.shadowOffsetY = Math.max(1.5, enSize * 0.032);
+            }
+            if (enStyle === 'outline') {
+                targetCtx.strokeStyle = state.enColor;
+                targetCtx.lineWidth = enOutlineW;
+                targetCtx.lineJoin = 'round';
+                for (const box of charsToDraw) targetCtx.strokeText(box.char, box.centerX, box.centerY);
+            } else {
+                targetCtx.fillStyle = state.enColor;
+                for (const box of charsToDraw) targetCtx.fillText(box.char, box.centerX, box.centerY);
+            }
+            targetCtx.restore();
+        };
 
         const drawEnglishAll = () => {
             if (!letterBoxes.length) return;
-            ctx.save();
-            ctx.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
-            ctx.fillStyle = state.enColor;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            for (const box of letterBoxes) {
-                ctx.fillText(box.char, box.centerX, cy);
-            }
-            ctx.restore();
+            paintEnglishChars(ctx, letterBoxes);
         };
 
         const drawEnglishSubset = (predicate) => {
             if (!letterBoxes.length) return;
-            ctx.save();
-            ctx.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
-            ctx.fillStyle = state.enColor;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            letterBoxes.forEach((box, idx) => {
-                if (predicate(idx, box)) {
-                    ctx.fillText(box.char, box.centerX, cy);
-                }
-            });
-            ctx.restore();
+            paintEnglishChars(ctx, letterBoxes.filter((box, idx) => predicate(idx, box)));
         };
 
         const arInkFill = getArabicInkFill(ctx, arCx, arCy, Math.max(arWidth, enMetrics.totalW, arSize * 2), arSize);
@@ -902,42 +1651,98 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 ? arCy - ((arLines.length - 1) * arLineHeight) / 2
                 : arCy;
 
+            if (arGlow > 0) {
+                ctx.save();
+                ctx.shadowColor = state.arColor;
+                ctx.shadowBlur = Math.max(4, arSize * 0.34 * (arGlow / 100));
+                ctx.globalAlpha = Math.min(0.8, 0.6 * (arGlow / 100));
+                ctx.fillStyle = state.arColor;
+                arLines.forEach((line, idx) => ctx.fillText(line, arCx, firstLineY + idx * arLineHeight));
+                ctx.restore();
+            }
+
             if (withKnockoutHalo) {
                 ctx.lineJoin = 'round';
                 ctx.miterLimit = 2;
                 ctx.strokeStyle = transparent ? 'rgba(0,0,0,0)' : state.bgColor;
                 ctx.lineWidth = Math.max(4, Math.round(arSize * 0.08));
                 if (!transparent) {
-                    arLines.forEach((line, idx) => {
-                        ctx.strokeText(line, arCx, firstLineY + idx * arLineHeight);
-                    });
+                    arLines.forEach((line, idx) => ctx.strokeText(line, arCx, firstLineY + idx * arLineHeight));
                 }
             }
 
             ctx.fillStyle = arInkFill;
-            arLines.forEach((line, idx) => {
-                ctx.fillText(line, arCx, firstLineY + idx * arLineHeight);
-            });
+            arLines.forEach((line, idx) => ctx.fillText(line, arCx, firstLineY + idx * arLineHeight));
             ctx.restore();
         };
 
-        // Use shaped glyph outlines for the recommended font pairs when upright
-        // and flat ink is selected. Metallic ink & tilted compositions use the canvas compositor.
+        const contentBottomForSub = Math.max(
+            enStr ? enCenterY + (layoutMode === 'vertical' ? (letterBoxes.length * enSize * 0.48) : enSize * 0.55) : -Infinity,
+            arLines.length ? arCy + arBlockH * 0.52 : -Infinity
+        );
+        const computedSubtitleY = Math.min(
+            H * (isLandscape ? 0.88 : 0.86),
+            contentBottomForSub + Math.max(24, Math.min(W, H) * 0.065)
+        );
+        const computedMaxSubW = isLandscape ? W * 0.62 : W * 0.78;
+        const svgExtras = (!skipVector && recordCrossings)
+            ? buildSvgExtras(W, H, bgLum, computedSubtitleY, computedMaxSubW)
+            : { backdrop: '', frame: '', subtitle: '' };
+
+        // Stacked layout renders clean non-overlapping lockup with delicate divider
+        const allowWeave = layoutMode !== 'stacked';
         const vectorRendered = Boolean(
-            enStr && arStr && arAngleRad === 0 && state.arInkStyle === 'flat' &&
+            allowWeave && !skipVector && enStr && arStr &&
             ['through-weave', 'alternating'].includes(state.weave) &&
             window.KhattVectorEngine?.renderWeave(ctx, {
                 W, H, cx, cy, arCx, arCy, enSize, arSize, arLines, arLineHeight,
                 letterBoxes, enFont: state.enFont, arFont: state.arFont,
                 enColor: state.enColor, arColor: state.arColor, maxArW,
                 weaveFlip: Boolean(state.weaveFlip),
+                crossingOverrides: state.crossingOverrides || null,
+                arAngleRad,
+                arAngleDeg: state.arAngle || 0,
+                arInkStyle: state.arInkStyle || 'flat',
+                enStyle,
+                enOpacity,
+                arGlow,
+                weaveShadow: Number(state.weaveShadow || 0),
+                anim,
+                svgBackdropMarkup: svgExtras.backdrop,
+                svgFrameMarkup: svgExtras.frame,
+                svgSubtitleMarkup: svgExtras.subtitle,
             })
         );
 
-        // 3-Layer Z-Depth Weaving Compositor
         if (vectorRendered) {
-            // The vector engine has composited Arabic body, English paths,
-            // alternating front crossings and the independent mark layer.
+            // Composited by HarfBuzz vector engine
+        } else if (!allowWeave) {
+            drawEnglishAll();
+            drawArabic(false);
+            if (enStr && arStr) {
+                const rgb = hexToRgb(state.arColor);
+                const divCol = bgLum > 0.55 ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.34)` : 'rgba(255,255,255,0.38)';
+                const divW = Math.min(maxSpanW * 0.36, 120);
+                ctx.save();
+                ctx.strokeStyle = divCol;
+                ctx.fillStyle = divCol;
+                ctx.lineWidth = Math.max(1, Math.min(W, H) * 0.0022);
+                const dy = cy + 2;
+                ctx.beginPath();
+                ctx.moveTo(cx - divW, dy);
+                ctx.lineTo(cx - 8, dy);
+                ctx.moveTo(cx + 8, dy);
+                ctx.lineTo(cx + divW, dy);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(cx, dy - 4);
+                ctx.lineTo(cx + 4, dy);
+                ctx.lineTo(cx, dy + 4);
+                ctx.lineTo(cx - 4, dy);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
         } else if (state.weave === 'arabic-front') {
             drawEnglishAll();
             drawArabic(false);
@@ -945,13 +1750,10 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             drawEnglishAll();
             drawArabic(true);
         } else if (state.weave === 'alternating') {
-            // Odd/even letter depth interleaving (respects weaveFlip)
-            drawEnglishSubset((_, box) => !box.isSpace && (box.ordinal + flipOffset) % 2 === 1);
+            drawEnglishSubset((_, box) => !box.isSpace && !isCrossingFront(box.ordinal, flipOffset, state.crossingOverrides));
             drawArabic(false);
-            drawEnglishSubset((_, box) => !box.isSpace && (box.ordinal + flipOffset) % 2 === 0);
+            drawEnglishSubset((_, box) => !box.isSpace && isCrossingFront(box.ordinal, flipOffset, state.crossingOverrides));
         } else {
-            // Use the shaped glyph alpha masks as geometry: only Arabic pixels
-            // that intersect actual English glyphs can cross back to the front.
             drawArabic(false);
             drawEnglishAll();
             if (enStr && arStr) {
@@ -983,12 +1785,18 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                     height: Math.min(H, arBlockH + arSize * 3.2),
                 });
                 em.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
-                em.textAlign = 'center'; em.textBaseline = 'middle'; em.fillStyle = '#fff';
-                letterBoxes.forEach((box) => { if (!box.isSpace) em.fillText(box.char, box.centerX, cy); });
-                // Count only actual glyph intersections. Arabic travels RTL,
-                // so its first crossing is the rightmost intersected Latin letter.
-                const overlapBoundsTop = Math.max(0, Math.floor(Math.min(cy - enMetrics.maxAsc, arCy - arBlockH / 2) - arSize * 0.4));
-                const overlapBoundsBottom = Math.min(H, Math.ceil(Math.max(cy + enMetrics.maxDesc, arCy + arBlockH / 2) + arSize * 0.4));
+                em.textAlign = 'center'; em.textBaseline = 'middle';
+                if (enStyle === 'outline') {
+                    em.strokeStyle = '#fff';
+                    em.lineWidth = enOutlineW;
+                    em.lineJoin = 'round';
+                    letterBoxes.forEach((box) => { if (!box.isSpace) em.strokeText(box.char, box.centerX, box.centerY); });
+                } else {
+                    em.fillStyle = '#fff';
+                    letterBoxes.forEach((box) => { if (!box.isSpace) em.fillText(box.char, box.centerX, box.centerY); });
+                }
+                const overlapBoundsTop = layoutMode === 'vertical' ? 0 : Math.max(0, Math.floor(Math.min(cy - enMetrics.maxAsc, arCy - arBlockH / 2) - arSize * 0.4));
+                const overlapBoundsBottom = layoutMode === 'vertical' ? H : Math.min(H, Math.ceil(Math.max(cy + enMetrics.maxDesc, arCy + arBlockH / 2) + arSize * 0.4));
                 const intersectedLetters = [];
                 letterBoxes.filter((box) => !box.isSpace).forEach((box) => {
                     const left = Math.max(0, Math.floor(box.x));
@@ -1007,25 +1815,37 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                         intersectedLetters.push(box);
                     }
                 });
-                intersectedLetters.sort((a, b) => b.centerX - a.centerX);
+                intersectedLetters.sort((a, b) => b.centerX - a.centerX || a.centerY - b.centerY);
+                const fallbackCrossings = [];
                 intersectedLetters.forEach((box, crossingIndex) => {
-                    // Z(i)=(-1)^i: alternating crossings FRONT (flips when state.weaveFlip is true)
-                    if ((crossingIndex + flipOffset) % 2 === 0) {
-                        zm.fillStyle = '#fff'; zm.fillRect(box.x, 0, box.width, H);
+                    const isFront = isCrossingFront(crossingIndex, flipOffset, state.crossingOverrides);
+                    fallbackCrossings.push({ index: crossingIndex, x: box.centerX, y: box.centerY, isFront });
+                    if (isFront) {
+                        zm.fillStyle = '#fff';
+                        zm.fillRect(box.x, layoutMode === 'vertical' ? box.centerY - enSize * 0.6 : 0, box.width, layoutMode === 'vertical' ? enSize * 1.2 : H);
                     }
                 });
+                if (recordCrossings) window.__khattFallbackCrossings = fallbackCrossings;
                 am.globalCompositeOperation = 'destination-in';
                 am.drawImage(englishMask, 0, 0);
                 am.globalCompositeOperation = 'destination-in';
                 am.drawImage(frontZone, 0, 0);
-                ctx.save();
-                ctx.drawImage(arabicMask, 0, 0);
-                ctx.restore();
+
+                if (state.weaveShadow > 0) {
+                    const shAlpha = (Math.min(100, state.weaveShadow) / 100) * 0.35;
+                    ctx.save();
+                    ctx.shadowColor = `rgba(0,0,0,${shAlpha.toFixed(3)})`;
+                    ctx.shadowBlur = Math.max(2, arSize * 0.06);
+                    ctx.shadowOffsetY = Math.max(1.5, arSize * 0.02);
+                    ctx.drawImage(arabicMask, 0, 0);
+                    ctx.restore();
+                } else {
+                    ctx.drawImage(arabicMask, 0, 0);
+                }
             }
         }
 
-        // Marks use the complete shaped Arabic run and are restored last in
-        // every weave mode, including knockout, alternating, and Arabic-front.
+        // Restore detached Arabic marks on top when fallback ran
         if (!vectorRendered && arStr && arLines.length) {
             const markSource = document.createElement('canvas');
             markSource.width = W; markSource.height = H;
@@ -1053,27 +1873,68 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
             ctx.drawImage(markLayer, 0, 0);
         }
 
-        // 3b. Optional Meaning / Verse Reference Subtitle
-        if (state.showSubtitle) {
-            const contentBottom = Math.max(
-                enStr ? cy + enSize * 0.55 : -Infinity,
-                arLines.length ? arCy + arBlockH * 0.52 : -Infinity
+        // Foreground flourishes, eyebrow header, and subtitle
+        drawFlourish(ctx, cx, cy, compSpanW, compBlockH, W, H, bgLum, 'front');
+        if (state.eyebrowText && state.eyebrowText.trim()) {
+            const eyeY = Math.max(
+                includeClock && (state.device === 'phone' || state.device === 'story') ? H * 0.295 : H * 0.12,
+                cy - compBlockH * 0.56 - Math.max(26, H * 0.04)
             );
-            const subtitleY = Math.min(
-                H * (isLandscape ? 0.86 : 0.84),
-                contentBottom + Math.max(24, Math.min(W, H) * 0.065)
-            );
-            drawSubtitle(ctx, cx, subtitleY, isLandscape ? W * 0.62 : W * 0.78, W, H, bgLum);
+            drawEyebrow(ctx, cx, eyeY, isLandscape ? W * 0.65 : W * 0.80, W, H, bgLum);
         }
+        if (state.showSubtitle) {
+            drawSubtitle(ctx, cx, computedSubtitleY, computedMaxSubW, W, H, bgLum);
+        }
+
+        ctx.restore();
     }
 
-    // 4. Optional Lockscreen Clock Guide (Preview Only)
+    // Diagonal light shimmer overlay (for foil shimmer & ink reveal animations)
+    if (isShimmer) {
+        const st = anim.preset === 'ink-reveal' ? Math.max(0, (tAnim - 0.62) / 0.38) : tAnim;
+        if (st > 0) drawMotionShimmer(ctx, W, H, st);
+    }
+
+    // Tactile Film / Paper Grain (never on transparent export)
+    if (!transparent && state.grain > 0) {
+        drawFilmGrain(ctx, W, H, state.grain);
+    }
+
+    // Lockscreen Clock Guide (Preview Only)
     if (includeClock) {
         drawLockscreenClock(ctx, W, H, bgLum);
     }
 
+    // Preview-only Safe Zones & Drag Snap Centerlines
+    if (includeGuides && state.showSafeZones) {
+        drawSafeZones(ctx, W, H, bgLum);
+    }
+    if (includeGuides && snapGuides) {
+        drawSnapGuides(ctx, W, H, snapGuides);
+    }
+
     ctx.restore();
 }
+
+// Render an arbitrary temporary state snapshot (used for live mini-canvas variant thumbnails)
+function renderStateSnapshot(canvas, logicalW, logicalH, renderScale, tempState) {
+    const backup = {};
+    const keys = Object.keys(tempState);
+    for (const k of keys) {
+        backup[k] = state[k];
+        state[k] = tempState[k];
+    }
+    try {
+        renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, false, false, {
+            skipVector: true,
+            recordCrossings: false,
+            includeGuides: false,
+        });
+    } finally {
+        for (const k of keys) state[k] = backup[k];
+    }
+}
+window.renderStateSnapshot = renderStateSnapshot;
 
 // 7b. Studio Device Mockup Exporter (Modern iPhone Dynamic Island, iPad, MacBook, Square)
 function roundRectPath(ctx, x, y, w, h, r) {
@@ -1091,6 +1952,8 @@ function getMockupExportSize(deviceId) {
     if (deviceId === 'desktop') return { width: 1920, height: 1200 };
     if (deviceId === 'tablet') return { width: 1440, height: 1800 };
     if (deviceId === 'square') return { width: 1440, height: 1440 };
+    if (deviceId === 'story') return { width: 1080, height: 1920 };
+    if (deviceId === 'poster') return { width: 1600, height: 2000 };
     return { width: 1440, height: 1800 }; // phone portrait mockup (4:5 social-ready)
 }
 
@@ -1119,6 +1982,35 @@ function renderMockupToCanvas(canvas) {
     }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
+
+    // 2. Gallery-framed poster mockup for A4 Print Poster
+    if (state.device === 'poster') {
+        const posterW = Math.round(W * 0.64);
+        const posterH = Math.round(posterW * (spec.height / spec.width));
+        const px = Math.round((W - posterW) / 2);
+        const py = Math.round((H - posterH) / 2);
+        const mat = Math.round(posterW * 0.06);
+        const frame = Math.round(posterW * 0.028);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur = 70;
+        ctx.shadowOffsetY = 28;
+        ctx.fillStyle = '#1c1917';
+        ctx.fillRect(px - mat - frame, py - mat - frame, posterW + (mat + frame) * 2, posterH + (mat + frame) * 2);
+        ctx.restore();
+
+        ctx.fillStyle = '#faf8f5';
+        ctx.fillRect(px - mat, py - mat, posterW + mat * 2, posterH + mat * 2);
+
+        const offPoster = document.createElement('canvas');
+        renderWallpaperToCanvas(offPoster, spec.width, spec.height, 1, false);
+        ctx.drawImage(offPoster, px, py, posterW, posterH);
+        ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px, py, posterW, posterH);
+        return out;
+    }
 
     // 2. Compute screen & bezel geometry
     const aspect = spec.width / spec.height;

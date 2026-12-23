@@ -14,6 +14,8 @@ const shapedRunCache = new Map();
 const pathObjectCache = new Map();
 const failedFonts = new Set();
 let latestSvgMarkup = null;
+let latestFullSvgMarkup = null;
+let latestCrossings = [];
 let lastRenderMode = 'idle';
 let lastRenderError = '';
 
@@ -233,12 +235,25 @@ function combineBounds(boundsList) {
     }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
 }
 
-function flattenRunOutline(run, originX, baselineY, scaleX, scaleY) {
+function rotatePoint(x, y, rotation) {
+    if (!rotation || !rotation.angle) return { x, y };
+    const dx = x - rotation.cx;
+    const dy = y - rotation.cy;
+    const c = Math.cos(rotation.angle);
+    const s = Math.sin(rotation.angle);
+    return {
+        x: rotation.cx + dx * c - dy * s,
+        y: rotation.cy + dx * s + dy * c,
+    };
+}
+
+function flattenRunOutline(run, originX, baselineY, scaleX, scaleY, rotation = null) {
     const segments = [];
-    const toScreen = (glyph, x, y) => ({
-        x: originX + (glyph.x + x) * scaleX,
-        y: baselineY - (glyph.y + y) * scaleY,
-    });
+    const toScreen = (glyph, x, y) => rotatePoint(
+        originX + (glyph.x + x) * scaleX,
+        baselineY - (glyph.y + y) * scaleY,
+        rotation,
+    );
     const append = (from, to) => {
         if (Math.hypot(to.x - from.x, to.y - from.y) < 0.05) return;
         segments.push({
@@ -411,25 +426,77 @@ function svgGlyphGroup(run, originX, baselineY, scaleX, scaleY, layer, groupId) 
     return `<g${groupId ? ` id="${groupId}"` : ''} transform="translate(${originX} ${baselineY}) scale(${scaleX} ${-scaleY})">${glyphPaths}</g>`;
 }
 
-function buildSvgMarkup(options, arabicLayouts, englishLetters, crossingEvents, enBaseline, enScale) {
-    const { W, H, enFont, arFont, enColor, arColor } = options;
+function checkCrossingFront(index, flipOffset, overrides) {
+    if (typeof window.isCrossingFront === 'function') {
+        return window.isCrossingFront(index, flipOffset, overrides);
+    }
+    const baseFront = (index + (flipOffset || 0)) % 2 === 0;
+    return overrides && overrides[String(index)] ? !baseFront : baseFront;
+}
+
+function createInkGradient(ctx, styleId, x0, y0, x1, y1, fallbackColor) {
+    const stops = window.INK_STYLES?.[styleId];
+    if (!stops || !stops.length) return fallbackColor;
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    for (const [offset, color] of stops) {
+        g.addColorStop(offset, color);
+    }
+    return g;
+}
+
+function buildInkSvgGradientDef(styleId, x0, y0, x1, y1) {
+    const stops = window.INK_STYLES?.[styleId];
+    if (!stops || !stops.length) return '';
+    const stopTags = stops.map(([offset, color]) =>
+        `<stop offset="${Math.round(offset * 100)}%" stop-color="${color}"/>`
+    ).join('');
+    return `<linearGradient id="arabic-ink-grad" gradientUnits="userSpaceOnUse" x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}">${stopTags}</linearGradient>`;
+}
+
+function buildSvgMarkup(options, arabicLayouts, englishLetters, crossingEvents, enBaseline, enScale, arBounds, includeExtras = false, getEnBaseline = null) {
+    const {
+        W, H, enFont, arFont, enColor, arColor,
+        arCx = W / 2, arCy = H / 2, arAngleDeg = 0,
+        arInkStyle = 'flat', enStyle = 'solid', enSize = 100,
+        enOpacity = 100,
+        weaveFlip = false, crossingOverrides = null,
+        svgBackdropMarkup = '', svgFrameMarkup = '', svgSubtitleMarkup = '',
+    } = options;
+    const baseFor = (box) => (getEnBaseline ? getEnBaseline(box) : enBaseline);
+    const enAlpha = Math.max(0.15, Math.min(1, enOpacity / 100));
+    const flipOffset = weaveFlip ? 1 : 0;
     const arabicUpem = arabicLayouts[0]?.run.upem || 1000;
     const keylineWidth = Math.max(1, arabicUpem * 0.035);
-    const arabicBody = arabicLayouts.map((layout) => svgGlyphGroup(
+    const hasInkGrad = Boolean(window.INK_STYLES?.[arInkStyle]);
+    const arFill = hasInkGrad ? 'url(#arabic-ink-grad)' : arColor;
+    const inkGradDef = hasInkGrad
+        ? buildInkSvgGradientDef(arInkStyle, arBounds.minX, arBounds.minY, arBounds.maxX, arBounds.maxY)
+        : '';
+
+    const wrapArRot = (inner) => (arAngleDeg
+        ? `<g transform="rotate(${arAngleDeg.toFixed(2)} ${arCx.toFixed(1)} ${arCy.toFixed(1)})">${inner}</g>`
+        : inner);
+
+    const arabicBodyRaw = arabicLayouts.map((layout) => svgGlyphGroup(
         layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, 'body', null,
     )).join('');
-    const arabicMarks = arabicLayouts.map((layout) => svgGlyphGroup(
+    const arabicMarksRaw = arabicLayouts.map((layout) => svgGlyphGroup(
         layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, 'marks', null,
     )).join('');
+    const arabicBody = wrapArRot(arabicBodyRaw);
+    const arabicMarks = wrapArRot(arabicMarksRaw);
+
     const englishPaths = englishLetters.map(({ box, run }, index) => {
         const x = box.centerX - (run.width * enScale) / 2;
-        return svgGlyphGroup(run, x, enBaseline, enScale, enScale, 'body', `english-letter-${index}`);
+        return svgGlyphGroup(run, x, baseFor(box), enScale, enScale, 'body', `english-letter-${index}`);
     }).join('');
-    const frontEvents = crossingEvents.filter((_, index) => index % 2 === 0);
-    const backEvents = crossingEvents.filter((_, index) => index % 2 !== 0);
+
+    const frontEvents = crossingEvents.filter((_, index) => checkCrossingFront(index, flipOffset, crossingOverrides));
+    const backEvents = crossingEvents.filter((_, index) => !checkCrossingFront(index, flipOffset, crossingOverrides));
+
     const crossingDefs = frontEvents.map(({ box, run, bounds }, index) => {
         const x = box.centerX - (run.width * enScale) / 2;
-        const letterClip = svgGlyphGroup(run, x, enBaseline, enScale, enScale, 'body', null);
+        const letterClip = svgGlyphGroup(run, x, baseFor(box), enScale, enScale, 'body', null);
         const rect = `<rect x="${bounds.x}" y="${bounds.y}" width="${bounds.width}" height="${bounds.height}"/>`;
         const pad = options.arSize * 0.035;
         const haloRect = `<rect x="${bounds.x - pad}" y="${bounds.y - pad}" width="${bounds.width + pad * 2}" height="${bounds.height + pad * 2}"/>`;
@@ -442,35 +509,62 @@ function buildSvgMarkup(options, arabicLayouts, englishLetters, crossingEvents, 
     const backLetterOutlines = backEvents.map(({ box, run }, index) => {
         const x = box.centerX - (run.width * enScale) / 2;
         const strokeWidth = (options.arSize * 0.07) / Math.max(0.001, enScale);
-        const paths = svgGlyphGroup(run, x, enBaseline, enScale, enScale, 'body', null);
+        const paths = svgGlyphGroup(run, x, baseFor(box), enScale, enScale, 'body', null);
         return `<g clip-path="url(#back-window-${index})" fill="black" stroke="black" stroke-width="${strokeWidth}" stroke-linejoin="round">${paths}</g>`;
     }).join('');
     const underpassMask = `<mask id="arabic-underpass-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" style="mask-type:luminance"><rect width="${W}" height="${H}" fill="white"/>${backLetterOutlines}</mask>`;
     const frontKeyline = frontEvents.map((_, index) => `<g clip-path="url(#front-letter-${index})"><g clip-path="url(#front-keyline-window-${index})">${arabicBody}</g></g>`).join('');
     const frontArabic = frontEvents.map((_, index) => `<g clip-path="url(#front-letter-${index})"><g clip-path="url(#front-window-${index})">${arabicBody}</g></g>`).join('');
 
+    const enOutlineW = Math.max(1.5, enSize * 0.048);
+    const opacityAttr = enAlpha < 0.999 ? ` opacity="${enAlpha.toFixed(2)}"` : '';
+    const englishGroupAttrs = enStyle === 'outline'
+        ? `fill="none" stroke="${enColor}" stroke-width="${enOutlineW.toFixed(2)}" stroke-linejoin="round"${opacityAttr}`
+        : `fill="${enColor}"${opacityAttr}`;
+    const keylineStrokeColor = enStyle === 'outline' ? arColor : enColor;
+    const backdropSection = includeExtras && svgBackdropMarkup ? `${svgBackdropMarkup}\n` : '';
+    const frameSection = includeExtras && svgFrameMarkup ? `${svgFrameMarkup}\n` : '';
+    const subtitleSection = includeExtras && svgSubtitleMarkup ? `${svgSubtitleMarkup}\n` : '';
+    const artDesc = includeExtras
+        ? 'Full wallpaper vector artwork including backdrop, pattern, frame, interwoven Arabic and English lettering, flourishes, and subtitle.'
+        : 'Transparent vector artwork. Arabic strokes weave in front of and behind the English letters; Arabic marks are on top.';
+
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="art-title art-description">
 <title id="art-title">Arabic and English interwoven lettering</title>
-<desc id="art-description">Transparent vector artwork. Arabic strokes weave in front of and behind the English letters; Arabic marks are on top.</desc>
+<desc id="art-description">${artDesc}</desc>
 <metadata>Arabic typeface: ${arFont}; Latin typeface: ${enFont}. Glyphs are converted to editable paths.</metadata>
-<defs>${crossingDefs}${backWindows}${underpassMask}</defs>
-<g id="arabic-strokes" fill="${arColor}" mask="url(#arabic-underpass-mask)">${arabicBody}</g>
-<g id="english-letterforms" fill="${enColor}">${englishPaths}</g>
-<g id="arabic-front-keyline" fill="none" stroke="${enColor}" stroke-width="${keylineWidth}" stroke-linejoin="round">${frontKeyline}</g>
-<g id="arabic-front-layer" fill="${arColor}">${frontArabic}</g>
-<g id="arabic-dots-and-marks" fill="${arColor}">${arabicMarks}</g>
-</svg>`;
+<defs>${inkGradDef}${crossingDefs}${backWindows}${underpassMask}</defs>
+${backdropSection}${frameSection}<g id="arabic-strokes" fill="${arFill}" mask="url(#arabic-underpass-mask)">${arabicBody}</g>
+<g id="english-letterforms" ${englishGroupAttrs}>${englishPaths}</g>
+${enStyle === 'outline' ? '' : `<g id="arabic-front-keyline" fill="none" stroke="${keylineStrokeColor}" stroke-width="${keylineWidth}" stroke-linejoin="round">${frontKeyline}</g>`}
+<g id="arabic-front-layer" fill="${arFill}">${frontArabic}</g>
+<g id="arabic-dots-and-marks" fill="${arFill}">${arabicMarks}</g>
+${subtitleSection}</svg>`;
+}
+
+function easeInOutQuad(t) {
+    const c = Math.max(0, Math.min(1, t));
+    return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
 }
 
 function renderWeave(ctx, options) {
     latestSvgMarkup = null;
+    latestFullSvgMarkup = null;
+    latestCrossings = [];
     lastRenderMode = 'fallback';
     lastRenderError = '';
     const {
         W, H, cx, cy, arCx = cx, arCy, enSize, arSize, arLines, arLineHeight,
-        letterBoxes, enFont, arFont, enColor, arColor, maxArW, weaveFlip = false,
+        letterBoxes, enFont, arFont, enColor, arColor, maxArW,
+        weaveFlip = false, crossingOverrides = null,
+        arAngleRad = 0,
+        arInkStyle = 'flat', enStyle = 'solid',
+        enOpacity = 100, arGlow = 0,
+        weaveShadow = 0,
+        anim = null,
     } = options;
     const flipOffset = weaveFlip ? 1 : 0;
+    const arRotation = arAngleRad ? { cx: arCx, cy: arCy, angle: arAngleRad } : null;
     if (!loadedFonts.has(enFont) || !loadedFonts.has(arFont) || !letterBoxes.some((box) => !box.isSpace) || !arLines.length) return false;
 
     let arabicRuns;
@@ -494,12 +588,11 @@ function renderWeave(ctx, options) {
     const enCenterY = Number.isFinite(englishGlyphBounds.minY + englishGlyphBounds.maxY)
         ? (englishGlyphBounds.minY + englishGlyphBounds.maxY) / 2
         : (enRecord.extents.ascender + enRecord.extents.descender) / 2;
+    const getEnBaseline = (box) => (box && typeof box.centerY === 'number' ? box.centerY : cy) + enCenterY * enScale;
     const enBaseline = cy + enCenterY * enScale;
     const englishGlyphHeight = Math.max(1, (englishGlyphBounds.maxY - englishGlyphBounds.minY) * enScale);
     const arabicGlyphHeight = Math.max(1,
         (arabicGlyphBounds.maxY - arabicGlyphBounds.minY) * arScale + Math.max(0, arabicRuns.length - 1) * arLineHeight);
-    // Keep Arabic's natural proportions, but prevent unusually tall glyph
-    // bounds (especially Naskh marks) from overwhelming the Latin structure.
     const arabicFit = Math.min(1, (englishGlyphHeight * 1.55) / arabicGlyphHeight);
     const fittedArabicScale = arScale * arabicFit;
     const fittedLineHeight = arLineHeight * arabicFit;
@@ -515,15 +608,28 @@ function renderWeave(ctx, options) {
 
     const englishLeft = Math.min(...englishLetters.map(({ box }) => box.x));
     const englishRight = Math.max(...englishLetters.map(({ box }) => box.x + box.width));
-    const arLeft = Math.min(...arabicLayouts.map((layout) => layout.x));
-    const arRight = Math.max(...arabicLayouts.map((layout) => layout.x + layout.width));
-    const pad = Math.max(12, Math.min(enSize, arSize) * 0.18);
+    const arLeftRaw = Math.min(...arabicLayouts.map((layout) => layout.x));
+    const arRightRaw = Math.max(...arabicLayouts.map((layout) => layout.x + layout.width));
+    const arTopRaw = Math.min(...arabicLayouts.map((layout) => layout.baseline - arRecord.extents.ascender * layout.yScale));
+    const arBottomRaw = Math.max(...arabicLayouts.map((layout) => layout.baseline - arRecord.extents.descender * layout.yScale));
+
+    // Rotate the Arabic bounding box corners so tilted strokes are never clipped
+    const arCorners = [
+        rotatePoint(arLeftRaw, arTopRaw, arRotation),
+        rotatePoint(arRightRaw, arTopRaw, arRotation),
+        rotatePoint(arRightRaw, arBottomRaw, arRotation),
+        rotatePoint(arLeftRaw, arBottomRaw, arRotation),
+    ];
+    const arLeft = Math.min(...arCorners.map((p) => p.x));
+    const arRight = Math.max(...arCorners.map((p) => p.x));
+    const arTop = Math.min(...arCorners.map((p) => p.y));
+    const arBottom = Math.max(...arCorners.map((p) => p.y));
+
+    const pad = Math.max(16, Math.min(enSize, arSize) * 0.24) + (arGlow > 0 ? Math.ceil(arSize * 0.35 * (arGlow / 100)) : 0);
     const x0 = Math.max(0, Math.floor(Math.min(englishLeft, arLeft) - pad));
     const x1 = Math.min(W, Math.ceil(Math.max(englishRight, arRight) + pad));
-    const arTop = Math.min(...arabicLayouts.map((layout) => layout.baseline - arRecord.extents.ascender * layout.yScale));
-    const arBottom = Math.max(...arabicLayouts.map((layout) => layout.baseline - arRecord.extents.descender * layout.yScale));
-    const enTop = enBaseline - enRecord.extents.ascender * enScale;
-    const enBottom = enBaseline - enRecord.extents.descender * enScale;
+    const enTop = Math.min(...englishLetters.map(({ box }) => getEnBaseline(box) - enRecord.extents.ascender * enScale));
+    const enBottom = Math.max(...englishLetters.map(({ box }) => getEnBaseline(box) - enRecord.extents.descender * enScale));
     const y0 = Math.max(0, Math.floor(Math.min(arTop, enTop) - pad));
     const y1 = Math.min(H, Math.ceil(Math.max(arBottom, enBottom) + pad));
     const width = Math.max(1, x1 - x0);
@@ -548,16 +654,52 @@ function renderWeave(ctx, options) {
     const letterCtx = letterMask.getContext('2d');
     [bodyCtx, englishCtx, marksCtx, zoneCtx, keylineZoneCtx, keylineCtx, backZoneCtx, letterCtx].forEach((layerCtx) => layerCtx.translate(-x0, -y0));
 
-    for (const layout of arabicLayouts) {
-        drawRun(bodyCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arColor, 'body');
-        drawRun(marksCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arColor, 'marks');
+    const arBounds = { minX: arLeftRaw, minY: arTopRaw, maxX: arRightRaw, maxY: arBottomRaw };
+    const arFill = createInkGradient(bodyCtx, arInkStyle, arLeftRaw, arTopRaw, arRightRaw, arBottomRaw, arColor);
+    const arMarkFill = createInkGradient(marksCtx, arInkStyle, arLeftRaw, arTopRaw, arRightRaw, arBottomRaw, arColor);
+
+    const withArRotation = (targetCtx, fn) => {
+        if (!arAngleRad) {
+            fn();
+            return;
+        }
+        targetCtx.save();
+        targetCtx.translate(arCx, arCy);
+        targetCtx.rotate(arAngleRad);
+        targetCtx.translate(-arCx, -arCy);
+        fn();
+        targetCtx.restore();
+    };
+
+    withArRotation(bodyCtx, () => {
+        for (const layout of arabicLayouts) {
+            drawRun(bodyCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arFill, 'body');
+        }
+    });
+    withArRotation(marksCtx, () => {
+        for (const layout of arabicLayouts) {
+            drawRun(marksCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arMarkFill, 'marks');
+        }
+    });
+
+    const enStrokeW = Math.max(2, enSize * 0.052);
+    const enOutlineOpts = enStyle === 'outline'
+        ? { color: enColor, width: enStrokeW, strokeOnly: true }
+        : null;
+    if (enStyle === 'shadow') {
+        englishCtx.save();
+        englishCtx.shadowColor = 'rgba(0, 0, 0, 0.24)';
+        englishCtx.shadowBlur = Math.max(3, enSize * 0.09);
+        englishCtx.shadowOffsetY = Math.max(2, enSize * 0.035);
     }
     for (const { box, run } of englishLetters) {
         const originX = box.centerX - (run.width * enScale) / 2;
-        drawRun(englishCtx, run, originX, enBaseline, enScale, enScale, enColor, 'body');
+        drawRun(englishCtx, run, originX, getEnBaseline(box), enScale, enScale, enColor, 'body', enOutlineOpts);
     }
+    if (enStyle === 'shadow') englishCtx.restore();
+
     const arabicOutlineSegments = arabicLayouts.flatMap((layout) => flattenRunOutline(
-        layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale,
+        layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arRotation,
     ));
 
     // Measure real path overlap one Latin glyph at a time. Marks have their own
@@ -570,15 +712,19 @@ function renderWeave(ctx, options) {
         letterCtx.clearRect(0, 0, width, height);
         letterCtx.restore();
         const originX = box.centerX - (run.width * enScale) / 2;
-        drawRun(letterCtx, run, originX, enBaseline, enScale, enScale, '#fff', 'body');
-        const padX = Math.max(2, enSize * 0.08);
+        const letterBase = getEnBaseline(box);
+        drawRun(
+            letterCtx, run, originX, letterBase, enScale, enScale, '#fff', 'body',
+            enStyle === 'outline' ? { color: '#fff', width: enStrokeW, strokeOnly: true } : null,
+        );
+        const padX = Math.max(2, enSize * 0.08 + (enStyle === 'outline' ? enStrokeW : 0));
         const left = Math.max(x0, Math.floor(box.x - padX));
         const right = Math.min(x1, Math.ceil(box.x + box.width + padX));
         if (right <= left) continue;
         const localX = left - x0;
         const cropWidth = right - left;
         const letterPixels = letterCtx.getImageData(localX, 0, cropWidth, height).data;
-        const englishOutlineSegments = flattenRunOutline(run, originX, enBaseline, enScale, enScale);
+        const englishOutlineSegments = flattenRunOutline(run, originX, letterBase, enScale, enScale);
         const localArabicSegments = arabicOutlineSegments.filter((segment) =>
             segment.maxX >= left && segment.minX <= right && segment.maxY >= y0 && segment.minY <= y1);
         const outlineIntersections = intersectOutlineSegments(localArabicSegments, englishOutlineSegments);
@@ -595,12 +741,9 @@ function renderWeave(ctx, options) {
                 }
             }
         }
-        const meaningfulArea = Math.max(5, Math.floor(arSize * enSize * 0.00006));
+        const meaningfulArea = Math.max(5, Math.floor(arSize * enSize * (enStyle === 'outline' ? 0.000025 : 0.00006)));
         if (overlap < meaningfulArea) continue;
 
-        // Separate disconnected overlap regions inside one Latin glyph. Each
-        // region is an individual crossing event. Flattened outline
-        // intersections anchor its reading-order position geometrically.
         const visited = new Uint8Array(overlapMask.length);
         const componentLabels = new Uint32Array(overlapMask.length);
         const componentEvents = [];
@@ -681,9 +824,17 @@ function renderWeave(ctx, options) {
     }
 
     intersected.sort((a, b) => b.centerX - a.centerX || a.centerY - b.centerY);
+    latestCrossings = intersected.map((ev, index) => ({
+        index,
+        x: ev.centerX,
+        y: ev.centerY,
+        bounds: ev.bounds,
+        isFront: checkCrossingFront(index, flipOffset, crossingOverrides),
+    }));
+
     const frontZonePixels = zoneCtx.createImageData(width, height);
     intersected.forEach(({ pixels, localX, cropWidth }, crossingIndex) => {
-        if ((crossingIndex + flipOffset) % 2 !== 0) return; // Alternating FRONT/BACK crossings (flip-aware).
+        if (!checkCrossingFront(crossingIndex, flipOffset, crossingOverrides)) return;
         for (const pixel of pixels) {
             const x = localX + pixel % cropWidth;
             const y = Math.floor(pixel / cropWidth);
@@ -692,15 +843,17 @@ function renderWeave(ctx, options) {
     });
     zoneCtx.putImageData(frontZonePixels, 0, 0);
     const keylinePad = Math.max(2, arSize * 0.035);
+    const shadowPad = Math.max(keylinePad * 2, arSize * 0.14);
     intersected.forEach(({ box, run, bounds }, crossingIndex) => {
         const originX = box.centerX - (run.width * enScale) / 2;
-        if ((crossingIndex + flipOffset) % 2 === 0) {
+        if (checkCrossingFront(crossingIndex, flipOffset, crossingOverrides)) {
             keylineZoneCtx.save();
             keylineZoneCtx.beginPath();
             keylineZoneCtx.rect(bounds.x - x0 - keylinePad, bounds.y - y0 - keylinePad,
                 bounds.width + keylinePad * 2, bounds.height + keylinePad * 2);
             keylineZoneCtx.clip();
-            drawRun(keylineZoneCtx, run, originX, enBaseline, enScale, enScale, '#fff', 'body');
+            drawRun(keylineZoneCtx, run, originX, getEnBaseline(box), enScale, enScale, '#fff', 'body',
+                enStyle === 'outline' ? { color: '#fff', width: enStrokeW, strokeOnly: true } : null);
             keylineZoneCtx.restore();
         } else {
             backZoneCtx.save();
@@ -708,31 +861,93 @@ function renderWeave(ctx, options) {
             backZoneCtx.rect(bounds.x - x0 - keylinePad, bounds.y - y0 - keylinePad,
                 bounds.width + keylinePad * 2, bounds.height + keylinePad * 2);
             backZoneCtx.clip();
-            drawRun(backZoneCtx, run, originX, enBaseline, enScale, enScale, '#fff', 'body', {
+            drawRun(backZoneCtx, run, originX, getEnBaseline(box), enScale, enScale, '#fff', 'body', {
                 color: '#fff',
-                width: keylinePad * 2,
+                width: enStyle === 'outline' ? enStrokeW + keylinePad * 1.4 : keylinePad * 2,
+                strokeOnly: enStyle === 'outline',
             });
             backZoneCtx.restore();
         }
     });
 
     const frontCtx = frontLayer.getContext('2d');
-    for (const layout of arabicLayouts) {
-        drawRun(keylineCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arColor, 'body', {
-            color: enColor,
-            width: Math.max(1.5, arSize * 0.035),
-            strokeOnly: true,
+    if (enStyle !== 'outline') {
+        withArRotation(keylineCtx, () => {
+            for (const layout of arabicLayouts) {
+                drawRun(keylineCtx, layout.run, layout.x, layout.baseline, layout.xScale, layout.yScale, arColor, 'body', {
+                    color: enColor,
+                    width: Math.max(1.5, arSize * 0.035),
+                    strokeOnly: true,
+                });
+            }
         });
+        keylineCtx.globalCompositeOperation = 'destination-in';
+        keylineCtx.drawImage(englishLayer, 0, 0);
+        keylineCtx.globalCompositeOperation = 'destination-in';
+        keylineCtx.drawImage(keylineZones, 0, 0);
     }
-    keylineCtx.globalCompositeOperation = 'destination-in';
-    keylineCtx.drawImage(englishLayer, 0, 0);
-    keylineCtx.globalCompositeOperation = 'destination-in';
-    keylineCtx.drawImage(keylineZones, 0, 0);
+
     frontCtx.drawImage(arabicBody, 0, 0);
     frontCtx.globalCompositeOperation = 'destination-in';
     frontCtx.drawImage(englishLayer, 0, 0);
     frontCtx.globalCompositeOperation = 'destination-in';
     frontCtx.drawImage(frontZones, 0, 0);
+
+    // Optional 3D weave cast shadows strictly clipped to crossing letters
+    const hasWeaveShadow = weaveShadow > 0 && intersected.length > 0;
+    let frontShadow = null;
+    let backShadow = null;
+    if (hasWeaveShadow) {
+        const shadowAlpha = (Math.min(100, weaveShadow) / 100) * 0.42;
+        const shadowBlur = Math.max(2, arSize * 0.065);
+        const shadowOff = Math.max(1.5, arSize * 0.024);
+
+        // Front crossing shadow (Arabic over English)
+        const frontShadowZones = createCanvas(width, height);
+        const fszCtx = frontShadowZones.getContext('2d');
+        intersected.forEach(({ bounds }, crossingIndex) => {
+            if (!checkCrossingFront(crossingIndex, flipOffset, crossingOverrides)) return;
+            fszCtx.fillStyle = '#fff';
+            fszCtx.fillRect(bounds.x - x0 - shadowPad, bounds.y - y0 - shadowPad,
+                bounds.width + shadowPad * 2, bounds.height + shadowPad * 2);
+        });
+        frontShadow = createCanvas(width, height);
+        const fsCtx = frontShadow.getContext('2d');
+        fsCtx.save();
+        fsCtx.shadowColor = `rgba(0, 0, 0, ${shadowAlpha.toFixed(3)})`;
+        fsCtx.shadowBlur = shadowBlur;
+        fsCtx.shadowOffsetX = shadowOff * 0.45;
+        fsCtx.shadowOffsetY = shadowOff;
+        fsCtx.drawImage(arabicBody, 0, 0);
+        fsCtx.restore();
+        fsCtx.globalCompositeOperation = 'destination-in';
+        fsCtx.drawImage(englishLayer, 0, 0);
+        fsCtx.globalCompositeOperation = 'destination-in';
+        fsCtx.drawImage(frontShadowZones, 0, 0);
+
+        // Back crossing shadow (English over Arabic)
+        const backShadowZones = createCanvas(width, height);
+        const bszCtx = backShadowZones.getContext('2d');
+        intersected.forEach(({ bounds }, crossingIndex) => {
+            if (checkCrossingFront(crossingIndex, flipOffset, crossingOverrides)) return;
+            bszCtx.fillStyle = '#fff';
+            bszCtx.fillRect(bounds.x - x0 - shadowPad, bounds.y - y0 - shadowPad,
+                bounds.width + shadowPad * 2, bounds.height + shadowPad * 2);
+        });
+        backShadow = createCanvas(width, height);
+        const bsCtx = backShadow.getContext('2d');
+        bsCtx.save();
+        bsCtx.shadowColor = `rgba(0, 0, 0, ${shadowAlpha.toFixed(3)})`;
+        bsCtx.shadowBlur = shadowBlur;
+        bsCtx.shadowOffsetX = shadowOff * 0.45;
+        bsCtx.shadowOffsetY = shadowOff;
+        bsCtx.drawImage(englishLayer, 0, 0);
+        bsCtx.restore();
+        bsCtx.globalCompositeOperation = 'destination-in';
+        bsCtx.drawImage(arabicBody, 0, 0);
+        bsCtx.globalCompositeOperation = 'destination-in';
+        bsCtx.drawImage(backShadowZones, 0, 0);
+    }
 
     // At BACK crossings, cut a narrow breathing gap around the local English
     // glyph region. The wallpaper/background already painted on the main
@@ -744,12 +959,73 @@ function renderWeave(ctx, options) {
     bodyEraseCtx.drawImage(backZones, 0, 0);
     bodyEraseCtx.restore();
 
-    ctx.drawImage(arabicBody, x0, y0);
+    const enAlpha = Math.max(0.15, Math.min(1, enOpacity / 100));
+    const isInkReveal = Boolean(anim && anim.preset === 'ink-reveal');
+    const isBreath = Boolean(anim && anim.preset === 'weave-breath');
+    const tAnim = anim ? Math.max(0, Math.min(1, anim.t)) : 0;
+    const arRevealLeft = isInkReveal
+        ? W * (1 - easeInOutQuad((tAnim - 0.18) / 0.56))
+        : 0;
+    const enAnimAlpha = isInkReveal
+        ? enAlpha * easeInOutQuad(tAnim / 0.28)
+        : enAlpha;
+    const breathEnScale = isBreath ? 1 + Math.sin(tAnim * Math.PI * 2) * 0.018 : 1;
+    const breathArY = isBreath ? Math.sin(tAnim * Math.PI * 2 + Math.PI / 2) * (arSize * 0.035) : 0;
+
+    const withArReveal = (fn) => {
+        ctx.save();
+        if (isInkReveal) {
+            ctx.beginPath();
+            ctx.rect(arRevealLeft, 0, Math.max(0, W - arRevealLeft), H);
+            ctx.clip();
+        }
+        if (breathArY) ctx.translate(0, breathArY);
+        fn();
+        ctx.restore();
+    };
+
+    // Soft luminous Arabic aura glow (optional)
+    if (arGlow > 0) {
+        withArReveal(() => {
+            ctx.save();
+            ctx.shadowColor = arColor;
+            ctx.shadowBlur = Math.max(4, arSize * 0.34 * (arGlow / 100));
+            ctx.globalAlpha = Math.min(0.8, 0.58 * (arGlow / 100));
+            ctx.drawImage(arabicBody, x0, y0);
+            ctx.drawImage(markLayer, x0, y0);
+            ctx.restore();
+        });
+    }
+
+    withArReveal(() => {
+        ctx.drawImage(arabicBody, x0, y0);
+        if (backShadow) ctx.drawImage(backShadow, x0, y0);
+    });
+
+    ctx.save();
+    ctx.globalAlpha = enAnimAlpha;
+    if (breathEnScale !== 1) {
+        ctx.translate(cx, cy);
+        ctx.scale(breathEnScale, breathEnScale);
+        ctx.translate(-cx, -cy);
+    }
     ctx.drawImage(englishLayer, x0, y0);
-    ctx.drawImage(frontKeyline, x0, y0);
-    ctx.drawImage(frontLayer, x0, y0);
-    ctx.drawImage(markLayer, x0, y0);
-    latestSvgMarkup = buildSvgMarkup(options, arabicLayouts, englishLetters, intersected, enBaseline, enScale);
+    ctx.restore();
+
+    withArReveal(() => {
+        if (frontShadow) ctx.drawImage(frontShadow, x0, y0);
+        if (enStyle !== 'outline') {
+            ctx.save();
+            ctx.globalAlpha = enAnimAlpha;
+            ctx.drawImage(frontKeyline, x0, y0);
+            ctx.restore();
+        }
+        ctx.drawImage(frontLayer, x0, y0);
+        ctx.drawImage(markLayer, x0, y0);
+    });
+
+    latestSvgMarkup = buildSvgMarkup(options, arabicLayouts, englishLetters, intersected, enBaseline, enScale, arBounds, false, getEnBaseline);
+    latestFullSvgMarkup = buildSvgMarkup(options, arabicLayouts, englishLetters, intersected, enBaseline, enScale, arBounds, true, getEnBaseline);
     lastRenderMode = 'active';
     return true;
 }
@@ -761,7 +1037,8 @@ const engine = {
     hasFailedFont: (family) => failedFonts.has(family),
     loadPair,
     renderWeave,
-    getLatestSvg: () => latestSvgMarkup,
+    getLatestSvg: (mode = 'lettering') => (mode === 'full' ? (latestFullSvgMarkup || latestSvgMarkup) : latestSvgMarkup),
+    getLastCrossings: () => latestCrossings,
     getLastRenderStatus: () => ({ mode: lastRenderMode, error: lastRenderError }),
 };
 

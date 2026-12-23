@@ -1,33 +1,40 @@
-# Khatt Studio
+# Khatt Studio v4.0
 
-Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds — free, static, no signup, runs completely in the browser.
+Turn any name into a bilingual Arabic–English calligraphy wallpaper or animated loop in seconds — free, static, no signup, runs completely in the browser.
 
 **Live Demo:** https://ohenemanaf.github.io/khatt-studio/
 
-## Features
+## What's New in v4.0
 
-- **Bilingual Name & Script Validator** — Built-in dictionary of 140+ authentic Arabic/Islamic names with meanings, plus phonetic transliteration and direct Arabic input.
-- **Content Library with Search** — Quick names, the **99 Names of Allah**, curated **Quranic verses**, and everyday Arabic **phrases** with live search across Arabic, English, and meanings.
-- **3-Layer Z-Depth Weaving Compositor** — Through-Letter Weave (with real glyph & Kashida bar measurement), Alternating Letters, Crisp Knockout, and Arabic Front modes.
-- **Outline-Based Alternating Weave** — HarfBuzz shapes Arabic and Latin text into glyph paths for the Geometric, Flowing, and Classic font pairings. The compositor approximates contour intersections from flattened Bézier paths, groups them by connected overlap region, alternates Arabic depth right to left, adds a narrow knockout at back crossings, and places detached Arabic marks on a dedicated final layer. Other font choices and weave styles use the canvas compatibility renderer.
-- **Editable Vector Lettering** — Export the woven type as a transparent, device-sized SVG. English letters, Arabic strokes, foreground crossings and Arabic marks are separate path groups. This export contains the lettering composition; wallpaper backgrounds, patterns and frames remain part of PNG/JPG/WebP exports.
-- **Calligraphic Elongation (Kashida)** — Adjustable tatweel stretch (automatically locked for sacred texts).
-- **Subtitles, Patterns & Frames** — Optional meaning / Surah:Ayah subtitle on the wallpaper, multi-line Arabic word wrapping for verses, Islamic geometric & starfield watermarks, and Minimal Hairline / Mihrab Arch frames.
-- **Live Lockscreen Preview & Hijri Date** — Real-time clock overlay with approximate Hijri date (preview only, never exported).
-- **Native-Resolution Export & Sharing** — Export as PNG, JPG, WebP, or a print-sized, single-page PDF for Phone (`1290×2796`), iPad/Tablet (`2048×2732`), Desktop 4K (`3840×2160`), or Square (`2048×2048`). Includes Copy Image, shareable URL hash links, and a local **My Designs** gallery.
-- **Responsive Design** — Works smoothly across phones, tablets, laptops, and widescreen displays.
+- **Motion Studio & Video Loop Export** — Preview smooth live animations right on the device frame (**Qalam Ink Reveal**, **Weave Breath**, **Foil Glint**, **Editorial Rise**) with `3s / 4s / 6s` durations (`Space` to play/pause) and export looping **`.webm` videos** via native `MediaRecorder`.
+- **4 Composition Layout Modes** — Switch instantly between **Weave** (interlocked), **Stacked** (vertical lockup with hairline diamond divider), **Emblem** (luxury concentric geometric medallion seal), and **Vertical** (stacked English spine woven horizontally by Arabic).
+- **Calligraphic Flourishes & Eyebrow Header** — Add optional **Diamond Hairline Rules**, **Crescent & Star Crest**, **Shamsa Sunburst Halo**, or **Manuscript Side Brackets**, plus a tracked **Top Eyebrow / Date / Signature**.
+- **Pure-JS Multi-Device ZIP Pack** — Export **Phone + iPad + Desktop 4K + Square** wallpapers together in one `.zip` archive built completely client-side with zero external libraries.
+- **WCAG Contrast Meter, English Opacity & Arabic Aura Glow** — Real-time backdrop-to-Arabic contrast grade (`AAA / AA / Low`), adjustable English watermark opacity (`20–100%`), and soft luminous Arabic glow.
+- **Keyboard Nudge & Backup/Restore** — Nudge Arabic smoothly with `← ↑ → ↓` (`Shift` for 5%), export/import your **My Designs** & favorites as JSON backup, and reset safely with one-click Undo.
+
+## Core Features (v3.0 & Earlier)
+
+- **4-Tab Studio Inspector & Obsidian Dark Mode** (`Text`, `Weave`, `Style`, `Export`; `1–4` tabs, `T` theme, `?` shortcuts).
+- **Direct Canvas Manipulation & Interactive Per-Crossing Editor** (`X`) with magnetic center snapping and individual Over/Under crossing overrides.
+- **HarfBuzz Vector Engine & Full Wallpaper SVG Export** supporting rotated Arabic tilt, 7 ink finishes (Flat, Gold Leaf, Burnished Bronze, Rose Gold, Silver Foil, Emerald Jade, Cobalt Lapis), English styles (`Solid / Outline / Shadow`), and 3D weave cast shadows.
+- **18 Curated Palettes**, **Aurora Mesh**, **Velvet Vignette**, **Aged Parchment**, **Custom Photo Upload** (blur + tint scrim), **Tactile Film Grain**, **Islamic Geometric / Khatam Rosette / Moroccan Zellige / Hexagonal Girih / Starfield** patterns, and **Illuminated Manuscript** frame.
+- **Arabic Tashkeel Quick-Insert Bar**, universal search across 140+ names, **99 Names of Allah**, curated **Quranic verses**, **phrases**, and **★ Saved** bookmarks.
 
 ## Project Structure
 
 ```text
-├── index.html          # Main markup & asset links
+├── index.html          # Main markup & 4-tab Studio Inspector
 ├── css/
-│   └── styles.css      # Layout, theme & responsive breakpoints
+│   └── styles.css      # Light/Dark themes, layout, dock & responsive breakpoints
 ├── js/
-│   ├── data.js         # Devices, palettes, dictionary, 99 Names, verses, phrases & state
-│   ├── engine.js       # Kashida engine, validator, patterns, frames, clock & weave compositor
-│   ├── vector-engine.js # HarfBuzz shaping, glyph outlines & outline-based weave compositor
-│   └── app.js          # Preview sizing, export/clipboard, share links, gallery & events
+│   ├── data.js         # Devices, palettes, inks, Tashkeel, motion presets, library & state
+│   ├── engine.js       # Layouts, flourishes, eyebrow, contrast, grain, patterns, frames & motion
+│   ├── optimizer.js    # Deterministic seeded composition optimizer & 4 ranked archetypes
+│   ├── vector-engine.js # HarfBuzz shaping, vertical weave, glow, opacity, tilt, shadows & SVG
+│   ├── tide-download.js # Animated Tide download button (light/dark aware)
+│   ├── exporter.js     # Pure-JS CRC-32 ZIP archive builder & WebM video loop exporter
+│   └── app.js          # Direct drag, motion loop, crossings, nudge, backups & exports
 ├── vendor/harfbuzzjs/  # Pinned HarfBuzz JavaScript and WebAssembly runtime (MIT)
 ├── fonts/              # Local font outlines and their SIL Open Font licenses
 └── README.md
@@ -35,6 +42,4 @@ Turn any name into a bilingual Arabic–English calligraphy wallpaper in seconds
 
 ## Local Usage
 
-No build step is required. Serve the folder with a static server to enable the vector engine, which fetches its local WebAssembly and font assets. Opening `index.html` directly still uses the canvas compatibility renderer when the browser blocks local asset fetches.
-
-  The vector compositor uses actual glyph outlines for three bundled pairings. Wallpaper previews and full wallpaper exports are still drawn to canvas. SVG export provides editable typographic paths; exact curve-to-curve intersection solving and SVG versions of wallpaper backgrounds and frames remain future work.
+No build step is required. Serve the folder with a static server to enable the HarfBuzz vector engine, which fetches its local WebAssembly and font assets. Opening `index.html` directly still works using the canvas compatibility renderer.

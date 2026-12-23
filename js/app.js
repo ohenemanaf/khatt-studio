@@ -1,24 +1,89 @@
-// Khatt Studio — UI Controller, Export, Share Links & Local Gallery
-// Depends on globals defined in js/data.js and js/engine.js.
+// Khatt Studio v3.0 — Studio UI Controller, Direct Manipulation, Vector Export & Gallery
+// Depends on globals defined in js/data.js, js/engine.js, and js/optimizer.js.
 
 (() => {
     'use strict';
 
-    // 8. Responsive Sizing & Live Preview Controller
+    const DRAFT_KEY = 'khatt-studio-draft-v1';
+    const GALLERY_KEY = 'khatt-studio-designs-v2';
+    const FAVS_KEY = 'khatt-studio-favs-v1';
+    const THEME_KEY = 'khatt-studio-theme-v1';
+
     const previewCanvas = document.getElementById('previewCanvas');
     const fullscreenCanvas = document.getElementById('fullscreenCanvas');
 
+    let tideButton = null;
+    let draftSaveTimer = null;
+    let renderRaf = 0;
+    let dragSnapGuides = null;
+    let isCanvasDragging = false;
+    let activeInspectorTab = 'text';
+    let activePaletteGroup = 'all';
+    let activePackTab = 'quick';
+    let librarySearchQuery = '';
+    let names99Page = 0;
+    let variantSeed = 2026;
+    let activeVariantId = null;
+    let variantThumbTimer = null;
+    let undoDebounceTimer = null;
+    let historyLocked = false;
+    const undoStack = [];
+    const redoStack = [];
+    let lastKnownSnap = null;
+    let photoObjectUrl = null;
+    let favorites = loadFavorites();
+    let motionPlaying = false;
+    let motionRaf = 0;
+    let motionStartMs = 0;
+
+    // 8. Responsive Sizing & Theme Controller
     function syncTopbarHeight() {
         const bar = document.querySelector('.topbar');
         if (!bar) return;
         const h = Math.ceil(bar.getBoundingClientRect().height);
-        if (h > 0) {
-            document.documentElement.style.setProperty('--topbar-h', `${h}px`);
+        if (h > 0) document.documentElement.style.setProperty('--topbar-h', `${h}px`);
+    }
+
+    function applyTheme(theme) {
+        const next = theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', next);
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', next === 'dark' ? '#0b0e14' : '#f3f4f6');
+        if (tideButton && typeof tideButton.setTheme === 'function') tideButton.setTheme(next);
+        try {
+            localStorage.setItem(THEME_KEY, next);
+        } catch (e) {
+            /* ignore */
+        }
+    }
+
+    function loadInitialTheme() {
+        try {
+            const saved = localStorage.getItem(THEME_KEY);
+            if (saved === 'dark' || saved === 'light') return saved;
+        } catch (e) {
+            /* ignore */
+        }
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+
+    function switchInspectorTab(tabId) {
+        activeInspectorTab = tabId;
+        document.querySelectorAll('.inspector-tab').forEach((btn) => {
+            const active = btn.dataset.tab === tabId;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('.inspector-pane').forEach((pane) => {
+            pane.classList.toggle('active', pane.dataset.pane === tabId);
+        });
+        if (tabId === 'weave') {
+            scheduleVariantThumbs();
         }
     }
 
     function computePreviewDisplaySize() {
-        const spec = DEVICES[state.device];
+        const spec = DEVICES[state.device] || DEVICES.phone;
         const aspect = spec.width / spec.height;
         const vw = window.innerWidth;
         const vh = window.innerHeight;
@@ -26,12 +91,10 @@
 
         let maxW;
         let maxH;
-
         if (isDesktop) {
             const viewportEl = document.getElementById('canvasViewport');
             const rect = viewportEl ? viewportEl.getBoundingClientRect() : null;
             if (rect && rect.width > 120 && rect.height > 120) {
-                // Subtract bezel padding (18px) + generous shadow margin
                 maxW = Math.min(680, rect.width - 36);
                 maxH = Math.max(180, rect.height - 34);
             } else {
@@ -46,20 +109,15 @@
 
         let dispW = maxW;
         let dispH = dispW / aspect;
-
         if (dispH > maxH) {
             dispH = maxH;
             dispW = dispH * aspect;
         }
-
         return {
             width: Math.max(140, Math.round(dispW)),
             height: Math.max(110, Math.round(dispH)),
         };
     }
-
-    const DRAFT_KEY = 'khatt-studio-draft-v1';
-    let draftSaveTimer = null;
 
     function scheduleDraftSave() {
         clearTimeout(draftSaveTimer);
@@ -77,8 +135,8 @@
             const raw = localStorage.getItem(DRAFT_KEY);
             if (!raw) return false;
             const s = JSON.parse(raw);
-            if (s && s.v === 2) {
-                applySnapshot(s);
+            if (s && (s.v === 2 || s.v === 3 || s.v === 4)) {
+                applySnapshot(s, { silentHistory: true });
                 return true;
             }
             return false;
@@ -87,16 +145,23 @@
         }
     }
 
-    function renderLivePreview() {
+    function renderLivePreviewNow() {
+        renderRaf = 0;
+        if (motionPlaying) return;
         try {
             const { width, height } = computePreviewDisplaySize();
             const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 2));
 
             previewCanvas.style.width = `${width}px`;
             previewCanvas.style.height = `${height}px`;
-            renderWallpaperToCanvas(previewCanvas, width, height, dpr, state.showClock);
+            renderWallpaperToCanvas(previewCanvas, width, height, dpr, state.showClock, false, {
+                includeGuides: true,
+                snapGuides: isCanvasDragging ? dragSnapGuides : null,
+            });
             scheduleDraftSave();
             updateVectorStatus();
+            updateContrastBadge();
+            renderCrossingsUI(width, height);
 
             const modal = document.getElementById('fullscreenModal');
             if (modal && modal.classList.contains('open')) {
@@ -107,9 +172,15 @@
         }
     }
 
+    function renderLivePreview() {
+        if (!renderRaf) {
+            renderRaf = requestAnimationFrame(renderLivePreviewNow);
+        }
+    }
+
     function renderFullscreenPreview() {
         try {
-            const spec = DEVICES[state.device];
+            const spec = DEVICES[state.device] || DEVICES.phone;
             const aspect = spec.width / spec.height;
             const maxW = Math.min(920, window.innerWidth - 48);
             const maxH = Math.max(280, window.innerHeight - 140);
@@ -133,11 +204,136 @@
         }
     }
 
-    // 9. Native-Resolution Download Exporter (PNG / JPG / WebP)
-    let tideButton = null;
+    // 8b. Interactive Crossing Editor (Canvas hotspots + Inspector chips)
+    function getActiveCrossings() {
+        const vector = window.KhattVectorEngine;
+        const vecStatus = vector?.getLastRenderStatus?.();
+        if (vecStatus?.mode === 'active') {
+            const list = vector.getLastCrossings?.() || [];
+            if (list.length) return list;
+        }
+        return window.__khattFallbackCrossings || [];
+    }
 
+    function toggleCrossingOverride(index) {
+        commitUndoCheckpoint(true);
+        if (!state.crossingOverrides || typeof state.crossingOverrides !== 'object') {
+            state.crossingOverrides = {};
+        }
+        const key = String(index);
+        if (state.crossingOverrides[key]) delete state.crossingOverrides[key];
+        else state.crossingOverrides[key] = true;
+        renderLivePreviewNow();
+    }
+
+    function renderCrossingsUI(logicalW, logicalH) {
+        const crossings = getActiveCrossings();
+        const overlay = document.getElementById('crossingOverlay');
+        const chipsWrap = document.getElementById('crossingChips');
+
+        if (overlay) {
+            overlay.classList.toggle('active', Boolean(state.editCrossings));
+            overlay.innerHTML = '';
+            if (state.editCrossings && crossings.length && logicalW > 0 && logicalH > 0) {
+                crossings.forEach((c) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'crossing-dot' + (c.isFront ? '' : ' is-back');
+                    btn.style.left = `${(c.x / logicalW) * 100}%`;
+                    btn.style.top = `${(c.y / logicalH) * 100}%`;
+                    btn.textContent = String(c.index + 1);
+                    btn.title = `Crossing #${c.index + 1}: ${c.isFront ? 'Arabic Over (click to tuck under)' : 'Arabic Under (click to bring over)'}`;
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        toggleCrossingOverride(c.index);
+                    });
+                    overlay.appendChild(btn);
+                });
+            }
+        }
+
+        if (chipsWrap) {
+            chipsWrap.innerHTML = '';
+            if (!crossings.length) {
+                chipsWrap.innerHTML = '<span class="crossing-empty">No crossings detected for current weave/text.</span>';
+            } else {
+                crossings.forEach((c) => {
+                    const chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'crossing-chip' + (c.isFront ? '' : ' is-back');
+                    chip.innerHTML = `<span class="dot-chip"></span>#${c.index + 1} ${c.isFront ? 'Over' : 'Under'}`;
+                    chip.addEventListener('click', () => toggleCrossingOverride(c.index));
+                    chipsWrap.appendChild(chip);
+                });
+            }
+        }
+    }
+
+    // 8c. Undo / Redo History Engine
+    function syncHistoryButtons() {
+        const u = document.getElementById('undoBtn');
+        const r = document.getElementById('redoBtn');
+        if (u) u.disabled = undoStack.length === 0;
+        if (r) r.disabled = redoStack.length === 0;
+    }
+
+    function commitUndoCheckpoint(immediate = false) {
+        if (historyLocked) return;
+        const capture = () => {
+            const current = JSON.stringify(currentSnapshot());
+            if (lastKnownSnap && lastKnownSnap !== current) {
+                undoStack.push(lastKnownSnap);
+                if (undoStack.length > 40) undoStack.shift();
+                redoStack.length = 0;
+                syncHistoryButtons();
+            }
+            lastKnownSnap = current;
+        };
+        if (immediate) {
+            clearTimeout(undoDebounceTimer);
+            const current = JSON.stringify(currentSnapshot());
+            if (!undoStack.length || undoStack[undoStack.length - 1] !== current) {
+                undoStack.push(current);
+                if (undoStack.length > 40) undoStack.shift();
+                redoStack.length = 0;
+                syncHistoryButtons();
+            }
+            lastKnownSnap = current;
+        } else {
+            clearTimeout(undoDebounceTimer);
+            undoDebounceTimer = setTimeout(capture, 260);
+        }
+    }
+
+    function undo() {
+        if (!undoStack.length) return;
+        const current = JSON.stringify(currentSnapshot());
+        redoStack.push(current);
+        const prev = JSON.parse(undoStack.pop());
+        historyLocked = true;
+        applySnapshot(prev, { silentHistory: true });
+        historyLocked = false;
+        lastKnownSnap = JSON.stringify(currentSnapshot());
+        syncHistoryButtons();
+        showToast('Undid change');
+    }
+
+    function redo() {
+        if (!redoStack.length) return;
+        const current = JSON.stringify(currentSnapshot());
+        undoStack.push(current);
+        const next = JSON.parse(redoStack.pop());
+        historyLocked = true;
+        applySnapshot(next, { silentHistory: true });
+        historyLocked = false;
+        lastKnownSnap = JSON.stringify(currentSnapshot());
+        syncHistoryButtons();
+        showToast('Redid change');
+    }
+
+    // 9. Native-Resolution Download Exporter (PNG / Transparent PNG / JPG / WebP / PDF / SVG)
     function currentExportMeta() {
-        const spec = DEVICES[state.device];
+        const spec = DEVICES[state.device] || DEVICES.phone;
         const fmt = state.exportFormat;
         const ext = fmt === 'png-transparent' ? 'png' : fmt;
         const fmtLabel = fmt === 'png-transparent' ? 'Transparent PNG' : fmt.toUpperCase();
@@ -220,14 +416,13 @@
     function exportWallpaper() {
         return new Promise((resolve) => {
             try {
-                const spec = DEVICES[state.device];
+                const spec = DEVICES[state.device] || DEVICES.phone;
                 const fmt = state.exportFormat;
                 const exportCanvas = document.createElement('canvas');
                 const isTransparent = fmt === 'png-transparent';
                 if (state.exportMode === 'mockup') {
                     renderMockupToCanvas(exportCanvas);
                 } else {
-                    // Render at exact native resolution (e.g. 1290x2796 or 3840x2160) with zero clock overlay
                     renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false, isTransparent);
                 }
 
@@ -241,24 +436,13 @@
                         showToast(`Downloaded ${filename}`);
                         resolve({ filename, sizeLabel: formatBytes(pdfBlob.size) });
                     };
-                    if (exportCanvas.toBlob) {
-                        exportCanvas.toBlob((blob) => {
-                            savePdf(blob).catch((error) => {
-                                console.error('PDF export error:', error);
-                                showToast('PDF export failed — please try again');
-                                resolve({ filename: '', sizeLabel: 'HD' });
-                            });
-                        }, 'image/jpeg', 0.96);
-                    } else {
-                        fetch(exportCanvas.toDataURL('image/jpeg', 0.96))
-                            .then((response) => response.blob())
-                            .then(savePdf)
-                            .catch((error) => {
-                                console.error('PDF export error:', error);
-                                showToast('PDF export failed — please try again');
-                                resolve({ filename: '', sizeLabel: 'HD' });
-                            });
-                    }
+                    exportCanvas.toBlob((blob) => {
+                        savePdf(blob).catch((error) => {
+                            console.error('PDF export error:', error);
+                            showToast('PDF export failed — please try again');
+                            resolve({ filename: '', sizeLabel: 'HD' });
+                        });
+                    }, 'image/jpeg', 0.96);
                     return;
                 }
                 const mime = fmt === 'jpg' ? 'image/jpeg' : fmt === 'webp' ? 'image/webp' : 'image/png';
@@ -271,14 +455,7 @@
                             resolve({ filename, sizeLabel: 'HD' });
                             return;
                         }
-                        const url = URL.createObjectURL(blob);
-                        const link = document.createElement('a');
-                        link.href = url;
-                        link.download = filename;
-                        document.body.appendChild(link);
-                        link.click();
-                        document.body.removeChild(link);
-                        setTimeout(() => URL.revokeObjectURL(url), 1500);
+                        downloadBlob(blob, filename);
                         showToast(`Downloaded ${filename}`);
                         resolve({ filename, sizeLabel: formatBytes(blob.size) });
                     }, mime, quality);
@@ -298,7 +475,7 @@
         const vector = window.KhattVectorEngine;
         if (!vector || !vector.supportsPair(state.arFont, state.enFont) ||
             !['through-weave', 'alternating'].includes(state.weave)) {
-            showToast('SVG lettering needs a recommended font pair and an alternating weave');
+            showToast('SVG export needs Bold, Tall, or Classic pairing with an alternating weave');
             return;
         }
         if (!(state.enText || '').trim() || !(state.arBaseText || '').trim()) {
@@ -314,26 +491,19 @@
         try {
             const loaded = await vector.loadPair(state.arFont, state.enFont);
             if (!loaded) throw new Error('Outline fonts could not be loaded');
-            const spec = DEVICES[state.device];
+            const spec = DEVICES[state.device] || DEVICES.phone;
             const layoutCanvas = document.createElement('canvas');
             renderWallpaperToCanvas(layoutCanvas, spec.width, spec.height, 1, false);
-            const markup = vector.getLatestSvg();
+            const mode = state.svgMode === 'full' ? 'full' : 'lettering';
+            const markup = vector.getLatestSvg(mode);
             if (!markup) throw new Error('This composition could not be converted to SVG');
             const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const slug = (state.enText || 'khatt')
-                .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'khatt';
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `${slug}-${spec.id}-lettering.svg`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1500);
-            showToast('Downloaded editable vector lettering');
+            const slug = (state.enText || 'khatt').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'khatt';
+            downloadBlob(blob, `${slug}-${spec.id}-${mode}.svg`);
+            showToast(mode === 'full' ? 'Downloaded Full Wallpaper SVG' : 'Downloaded editable vector lettering');
         } catch (error) {
             console.error('SVG export error:', error);
-            showToast('SVG export failed — try a recommended font pairing');
+            showToast('SVG export failed — try Bold, Tall, or Classic pairing');
         } finally {
             if (button) {
                 button.disabled = false;
@@ -344,7 +514,7 @@
 
     function copyWallpaperImage() {
         try {
-            const spec = DEVICES[state.device];
+            const spec = DEVICES[state.device] || DEVICES.phone;
             const exportCanvas = document.createElement('canvas');
             let label;
             if (state.exportMode === 'mockup') {
@@ -354,21 +524,17 @@
                 renderWallpaperToCanvas(exportCanvas, spec.width, spec.height, 1, false);
                 label = `${spec.width}×${spec.height} PNG`;
             }
-
             if (!navigator.clipboard || !window.ClipboardItem || !exportCanvas.toBlob) {
                 showToast('Clipboard image copy not supported here — use Download instead');
                 return;
             }
-
             exportCanvas.toBlob(async (blob) => {
                 if (!blob) {
                     showToast('Could not copy image — use Download instead');
                     return;
                 }
                 try {
-                    await navigator.clipboard.write([
-                        new ClipboardItem({ 'image/png': blob }),
-                    ]);
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
                     showToast(`Copied ${label} to clipboard!`);
                 } catch (err) {
                     showToast('Clipboard blocked — try HTTPS or Download PNG');
@@ -401,7 +567,7 @@
         window.__khattToastTimer = setTimeout(() => el.classList.remove('show'), 2800);
     }
 
-    // 10. Shareable Design Links (URL hash encoding)
+    // 10. Shareable Design Links (v2 backward compatible + v3 fields)
     function base64Encode(str) {
         const bytes = new TextEncoder().encode(str);
         let bin = '';
@@ -415,9 +581,120 @@
         return new TextDecoder().decode(bytes);
     }
 
+    function updateContrastBadge() {
+        const badge = document.getElementById('contrastBadge');
+        if (!badge || typeof window.getContrastRatio !== 'function') return;
+        const ratio = window.getContrastRatio(state.bgColor, state.arColor);
+        const { grade, level } = window.getContrastGrade(ratio);
+        badge.textContent = `Contrast ${ratio.toFixed(1)}:1 · ${grade}`;
+        badge.dataset.level = level;
+    }
+
+    function syncMotionUI() {
+        const playBtn = document.getElementById('motionPlayBtn');
+        const playLabel = document.getElementById('motionPlayLabel');
+        const cardBtn = document.getElementById('motionCardPlayBtn');
+        const pill = document.getElementById('motionStatusPill');
+        const activePreset = (window.MOTION_PRESETS || []).find((p) => p.id === state.motionPreset);
+        if (playBtn) {
+            playBtn.classList.toggle('active', motionPlaying);
+            playBtn.setAttribute('aria-pressed', String(motionPlaying));
+        }
+        if (playLabel) playLabel.textContent = motionPlaying ? 'Stop' : 'Play';
+        if (cardBtn) cardBtn.textContent = motionPlaying ? '■ Stop' : '▶ Preview';
+        if (pill) {
+            pill.textContent = motionPlaying
+                ? `Playing · ${activePreset ? activePreset.label : state.motionPreset}`
+                : (activePreset ? activePreset.label : 'Static');
+        }
+        document.querySelectorAll('#motionPresetGrid .motion-chip').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.preset === state.motionPreset);
+        });
+        document.querySelectorAll('#motionDurationToggle .seg-btn').forEach((btn) => {
+            btn.classList.toggle('active', Number(btn.dataset.duration) === Number(state.motionDuration));
+        });
+    }
+
+    function motionLoopTick(now) {
+        if (!motionPlaying) return;
+        const durMs = Math.max(1500, (state.motionDuration || 4) * 1000);
+        const t = ((now - motionStartMs) % durMs) / durMs;
+        const preset = state.motionPreset && state.motionPreset !== 'none' ? state.motionPreset : 'shimmer-foil';
+        const { width, height } = computePreviewDisplaySize();
+        const dpr = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1.5));
+        previewCanvas.style.width = `${width}px`;
+        previewCanvas.style.height = `${height}px`;
+        renderWallpaperToCanvas(previewCanvas, width, height, dpr, state.showClock, false, {
+            recordCrossings: false,
+            includeGuides: false,
+            anim: { preset, t },
+        });
+        const modal = document.getElementById('fullscreenModal');
+        if (modal && modal.classList.contains('open')) {
+            const spec = DEVICES[state.device] || DEVICES.phone;
+            const aspect = spec.width / spec.height;
+            let fw = Math.min(820, window.innerWidth - 48);
+            let fh = fw / aspect;
+            if (fh > window.innerHeight - 140) { fh = window.innerHeight - 140; fw = fh * aspect; }
+            fw = Math.max(200, Math.round(fw));
+            fh = Math.max(200, Math.round(fh));
+            fullscreenCanvas.style.width = `${fw}px`;
+            fullscreenCanvas.style.height = `${fh}px`;
+            renderWallpaperToCanvas(fullscreenCanvas, fw, fh, 1.5, state.showClock, false, {
+                recordCrossings: false,
+                anim: { preset, t },
+            });
+        }
+        motionRaf = requestAnimationFrame(motionLoopTick);
+    }
+
+    function startMotionLoop() {
+        if (state.motionPreset === 'none') {
+            state.motionPreset = 'shimmer-foil';
+        }
+        motionPlaying = true;
+        motionStartMs = performance.now();
+        syncMotionUI();
+        cancelAnimationFrame(motionRaf);
+        motionRaf = requestAnimationFrame(motionLoopTick);
+    }
+
+    function stopMotionLoop() {
+        motionPlaying = false;
+        cancelAnimationFrame(motionRaf);
+        motionRaf = 0;
+        syncMotionUI();
+        renderLivePreviewNow();
+    }
+
+    function toggleMotionLoop() {
+        if (motionPlaying) stopMotionLoop();
+        else startMotionLoop();
+    }
+
+    function buildMotionPresetChips() {
+        const wrap = document.getElementById('motionPresetGrid');
+        if (!wrap || !window.MOTION_PRESETS) return;
+        wrap.innerHTML = '';
+        window.MOTION_PRESETS.forEach((p) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'motion-chip' + (p.id === state.motionPreset ? ' active' : '');
+            btn.dataset.preset = p.id;
+            btn.title = p.desc;
+            btn.textContent = p.label;
+            btn.addEventListener('click', () => {
+                state.motionPreset = p.id;
+                if (p.id === 'none') stopMotionLoop();
+                else startMotionLoop();
+            });
+            wrap.appendChild(btn);
+        });
+    }
+
     function currentSnapshot() {
         return {
-            v: 2,
+            v: 4,
             en: state.enText,
             ar: state.arBaseText,
             d: state.device,
@@ -426,16 +703,27 @@
             ec: state.enColor,
             ac: state.arColor,
             bs: state.bgStyle,
+            gr: state.grain,
             pat: state.pattern,
+            po: state.patternOpacity,
+            ps: state.patternScale,
             fr: state.frame,
+            flr: state.flourish,
+            ey: state.eyebrowText,
             ink: state.arInkStyle,
             sub: state.showSubtitle,
             st: state.subtitleText,
             scu: state.subtitleCustom,
             w: state.weave,
+            lm: state.layoutMode,
+            ws: state.weaveShadow,
             k: state.kashida,
             af: state.arFont,
             ef: state.enFont,
+            esl: state.enStyle,
+            ecs: state.enCase,
+            eo: state.enOpacity,
+            ag: state.arGlow,
             sc: state.scale,
             es: state.enSizeScale,
             as: state.arSizeScale,
@@ -444,28 +732,43 @@
             ang: state.arAngle,
             tr: state.enTracking,
             fl: state.weaveFlip,
+            co: state.crossingOverrides || {},
+            cs: state.clockStyle,
+            mp: state.motionPreset,
+            md: state.motionDuration,
             pk: state.pack,
             m: state.packMeta ? state.packMeta.meaning : null,
             label: state.packMeta ? state.packMeta.label : null,
         };
     }
 
-    function shareHash() {
-        return '#k=' + base64Encode(JSON.stringify(currentSnapshot()));
-    }
-
     function shareUrl() {
         const origin = location.origin && location.origin !== 'null' ? location.origin : '';
-        return origin + location.pathname + location.search + shareHash();
+        return origin + location.pathname + location.search + '#k=' + base64Encode(JSON.stringify(currentSnapshot()));
     }
 
-    function applySnapshot(s) {
+    function syncSlider(id, valId, value, suffix = '%', signed = false) {
+        const el = document.getElementById(id);
+        const vEl = document.getElementById(valId);
+        if (el) el.value = value;
+        if (vEl) vEl.textContent = `${signed && value > 0 ? '+' : ''}${value}${suffix}`;
+    }
+
+    function applySnapshot(s, opts = {}) {
         state.enText = s.en !== undefined ? s.en : state.enText;
         state.arBaseText = s.ar || '';
         state.weave = s.w || 'through-weave';
+        state.layoutMode = s.lm || 'interlocked';
+        state.flourish = s.flr || 'none';
+        state.eyebrowText = s.ey || '';
+        state.weaveShadow = typeof s.ws === 'number' ? s.ws : DEFAULT_STATE.weaveShadow;
         state.kashida = typeof s.k === 'number' ? s.k : 65;
         state.arFont = s.af || 'Amiri';
         state.enFont = s.ef || 'Montserrat';
+        state.enStyle = s.esl || 'solid';
+        state.enCase = s.ecs || 'as-typed';
+        state.enOpacity = typeof s.eo === 'number' ? s.eo : DEFAULT_STATE.enOpacity;
+        state.arGlow = typeof s.ag === 'number' ? s.ag : DEFAULT_STATE.arGlow;
         state.scale = s.sc || 100;
         state.enSizeScale = typeof s.es === 'number' ? s.es : 100;
         state.arSizeScale = typeof s.as === 'number' ? s.as : 100;
@@ -474,65 +777,73 @@
         state.arAngle = typeof s.ang === 'number' ? s.ang : 0;
         state.enTracking = typeof s.tr === 'number' ? s.tr : 0;
         state.weaveFlip = Boolean(s.fl);
+        state.crossingOverrides = s.co && typeof s.co === 'object' ? { ...s.co } : {};
+        state.grain = typeof s.gr === 'number' ? s.gr : DEFAULT_STATE.grain;
+        state.patternOpacity = typeof s.po === 'number' ? s.po : DEFAULT_STATE.patternOpacity;
+        state.patternScale = typeof s.ps === 'number' ? s.ps : DEFAULT_STATE.patternScale;
+        state.clockStyle = s.cs || 'modern';
+        state.motionPreset = s.mp || 'none';
+        state.motionDuration = typeof s.md === 'number' ? s.md : 4;
         state.pack = s.pk || 'custom';
         state.packKey = null;
         state.packMeta = (s.m || s.label) ? { label: s.label || 'Shared Design', meaning: s.m || '', status: 'verified' } : null;
 
         document.getElementById('enInput').value = state.enText;
         document.getElementById('arInput').value = state.arBaseText;
-        document.getElementById('kashidaSlider').value = state.kashida;
-        document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
-        document.getElementById('scaleSlider').value = state.scale;
-        document.getElementById('scaleVal').textContent = `${state.scale}%`;
-        document.getElementById('enSizeSlider').value = state.enSizeScale;
-        document.getElementById('enSizeVal').textContent = `${state.enSizeScale}%`;
-        document.getElementById('arSizeSlider').value = state.arSizeScale;
-        document.getElementById('arSizeVal').textContent = `${state.arSizeScale}%`;
-        document.getElementById('offsetSlider').value = state.offsetY;
-        document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
-        const oxEl = document.getElementById('arOffsetXSlider');
-        if (oxEl) {
-            oxEl.value = state.arOffsetX;
-            document.getElementById('arOffsetXVal').textContent = `${state.arOffsetX > 0 ? '+' : ''}${state.arOffsetX}%`;
-        }
-        const angEl = document.getElementById('arAngleSlider');
-        if (angEl) {
-            angEl.value = state.arAngle;
-            document.getElementById('arAngleVal').textContent = `${state.arAngle}°`;
-        }
-        const trEl = document.getElementById('enTrackingSlider');
-        if (trEl) {
-            trEl.value = state.enTracking;
-            document.getElementById('enTrackingVal').textContent = `${state.enTracking > 0 ? '+' : ''}${state.enTracking}%`;
-        }
+        const eyeEl = document.getElementById('eyebrowInput');
+        if (eyeEl) eyeEl.value = state.eyebrowText;
+        const flrEl = document.getElementById('flourishSelect');
+        if (flrEl) flrEl.value = state.flourish;
+        syncSlider('kashidaSlider', 'kashidaVal', state.kashida, '%');
+        syncSlider('weaveShadowSlider', 'weaveShadowVal', state.weaveShadow, '%');
+        syncSlider('scaleSlider', 'scaleVal', state.scale, '%');
+        syncSlider('enSizeSlider', 'enSizeVal', state.enSizeScale, '%');
+        syncSlider('arSizeSlider', 'arSizeVal', state.arSizeScale, '%');
+        syncSlider('enOpacitySlider', 'enOpacityVal', state.enOpacity, '%');
+        syncSlider('arGlowSlider', 'arGlowVal', state.arGlow, '%');
+        syncSlider('offsetSlider', 'offsetVal', state.offsetY, '%', true);
+        syncSlider('arOffsetXSlider', 'arOffsetXVal', state.arOffsetX, '%', true);
+        syncSlider('arAngleSlider', 'arAngleVal', state.arAngle, '°');
+        syncSlider('enTrackingSlider', 'enTrackingVal', state.enTracking, '%', true);
+        syncSlider('grainSlider', 'grainVal', state.grain, '%');
+        syncSlider('patternOpacitySlider', 'patternOpacityVal', state.patternOpacity, '%');
+        syncSlider('patternScaleSlider', 'patternScaleVal', state.patternScale, '%');
+
         document.getElementById('arFontSelect').value = state.arFont;
         document.getElementById('enFontSelect').value = state.enFont;
         syncFontPairingButtons();
+
+        document.querySelectorAll('#layoutModeToggle .seg-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.layout === state.layoutMode);
+        });
+        syncMotionUI();
 
         document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
             const selected = btn.dataset.weave === state.weave;
             btn.classList.toggle('active', selected);
             btn.setAttribute('aria-pressed', String(selected));
         });
+        document.querySelectorAll('#enStyleToggle .seg-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.enStyle === state.enStyle);
+        });
+        document.querySelectorAll('#enCaseToggle .seg-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.enCase === state.enCase);
+        });
+        document.querySelectorAll('#clockStyleToggle .seg-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.clockStyle === state.clockStyle);
+        });
         document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
-
-        const locked = state.pack === 'names99' || state.pack === 'verses';
-        setKashidaLock(locked);
+        setKashidaLock(state.pack === 'names99' || state.pack === 'verses');
 
         if (PALETTES.some((p) => p.id === s.p)) {
-            applyPalette(s.p);
+            applyPalette(s.p, true);
         } else {
             state.paletteId = 'custom';
             state.bgColor = s.bg || state.bgColor;
             state.enColor = s.ec || state.enColor;
             state.arColor = s.ac || state.arColor;
             document.getElementById('paletteTitle').textContent = 'Custom Palette';
-            document.getElementById('bgColorPicker').value = state.bgColor;
-            document.getElementById('enColorPicker').value = state.enColor;
-            document.getElementById('arColorPicker').value = state.arColor;
-            document.getElementById('bgHexText').textContent = state.bgColor;
-            document.getElementById('enHexText').textContent = state.enColor;
-            document.getElementById('arHexText').textContent = state.arColor;
+            syncColorPickersUI();
             document.querySelectorAll('.palette-swatch-btn').forEach((btn) => btn.classList.remove('active'));
         }
 
@@ -540,11 +851,12 @@
         document.getElementById('patternSelect').value = state.pattern;
         if (s.bs) state.bgStyle = s.bs;
         document.getElementById('bgStyleSelect').value = state.bgStyle;
+        togglePhotoUploadBox();
         state.frame = s.fr || 'none';
         document.getElementById('frameSelect').value = state.frame;
         state.arInkStyle = s.ink || 'flat';
-        const inkEl = document.getElementById('arInkStyleSelect');
-        if (inkEl) inkEl.value = state.arInkStyle;
+        document.getElementById('arInkStyleSelect').value = state.arInkStyle;
+
         state.showSubtitle = Boolean(s.sub);
         state.subtitleCustom = Boolean(s.scu);
         state.subtitleText = s.st || '';
@@ -553,11 +865,11 @@
         subInput.style.display = state.showSubtitle ? 'block' : 'none';
         subInput.value = state.subtitleCustom ? state.subtitleText : getAutoSubtitle();
 
-        if (s.d) applyDevice(s.d);
-
+        applyDevice(s.d && DEVICES[s.d] ? s.d : state.device, true);
         syncPackGridActive();
         updateValidationUI();
         renderLivePreview();
+        if (!opts.silentHistory) lastKnownSnap = JSON.stringify(currentSnapshot());
     }
 
     function restoreFromHash() {
@@ -565,8 +877,8 @@
             const m = location.hash.match(/^#k=(.+)$/);
             if (!m) return false;
             const s = JSON.parse(base64Decode(m[1]));
-            if (s && s.v === 2) {
-                applySnapshot(s);
+            if (s && (s.v === 2 || s.v === 3 || s.v === 4)) {
+                applySnapshot(s, { silentHistory: true });
                 showToast('Design loaded from link ✨');
                 return true;
             }
@@ -582,23 +894,15 @@
             await navigator.clipboard.writeText(url);
             showToast('Link copied — paste it anywhere');
         } catch (e) {
-            legacyCopyText(url);
-        }
-    }
-
-    function legacyCopyText(text) {
-        try {
             const ta = document.createElement('textarea');
-            ta.value = text;
+            ta.value = url;
             ta.style.position = 'fixed';
             ta.style.opacity = '0';
             document.body.appendChild(ta);
             ta.select();
             document.execCommand('copy');
-            document.body.removeChild(ta);
+            ta.remove();
             showToast('Link copied — paste it anywhere');
-        } catch (err) {
-            showToast('Copy needs a hosted page (HTTPS) — download & share the PNG instead');
         }
     }
 
@@ -609,7 +913,7 @@
                 await navigator.share({
                     title: 'Khatt Studio wallpaper',
                     text: 'A bilingual Arabic–English calligraphy wallpaper I made in Khatt Studio ✨',
-                    url: url,
+                    url,
                 });
             } catch (e) {
                 copyShareLink();
@@ -619,8 +923,23 @@
         }
     }
 
-    // 11. My Designs — local gallery with restore
-    const GALLERY_KEY = 'khatt-studio-designs-v2';
+    // 11. Local Favorites & My Designs Gallery
+    function loadFavorites() {
+        try {
+            const raw = localStorage.getItem(FAVS_KEY);
+            return new Set(raw ? JSON.parse(raw) : []);
+        } catch (e) {
+            return new Set();
+        }
+    }
+
+    function persistFavorites() {
+        try {
+            localStorage.setItem(FAVS_KEY, JSON.stringify(Array.from(favorites)));
+        } catch (e) {
+            /* ignore */
+        }
+    }
 
     function loadGallery() {
         try {
@@ -633,7 +952,7 @@
 
     function persistGallery(list) {
         try {
-            localStorage.setItem(GALLERY_KEY, JSON.stringify(list.slice(0, 12)));
+            localStorage.setItem(GALLERY_KEY, JSON.stringify(list.slice(0, 18)));
         } catch (e) {
             showToast('Storage full — delete an old design first');
         }
@@ -641,8 +960,10 @@
 
     function refreshGallery() {
         const grid = document.getElementById('galleryGrid');
-        if (!grid) return;
+        const countBadge = document.getElementById('galleryCount');
         const list = loadGallery();
+        if (countBadge) countBadge.textContent = String(list.length);
+        if (!grid) return;
         grid.innerHTML = '';
         if (!list.length) {
             grid.innerHTML = '<span class="gallery-empty">Nothing saved yet — press “Save Design” to build your collection. Stored locally on this device.</span>';
@@ -654,14 +975,11 @@
             const img = document.createElement('img');
             img.src = item.thumb;
             img.alt = item.name;
-            img.title = item.name + ' — click to load';
+            img.title = `${item.name} — click to load`;
             img.addEventListener('click', () => {
-                try {
-                    applySnapshot(item.state);
-                    showToast('Design loaded');
-                } catch (e) {
-                    showToast('Could not load design');
-                }
+                commitUndoCheckpoint(true);
+                applySnapshot(item.state);
+                showToast('Design loaded');
             });
             const del = document.createElement('button');
             del.type = 'button';
@@ -683,11 +1001,11 @@
 
     function saveToGallery() {
         try {
-            const spec = DEVICES[state.device];
+            const spec = DEVICES[state.device] || DEVICES.phone;
             const thumb = document.createElement('canvas');
             const tw = Math.max(90, Math.round(spec.width / 14));
             const th = Math.max(60, Math.round(tw * (spec.height / spec.width)));
-            renderWallpaperToCanvas(thumb, tw, th, 1, false);
+            renderWallpaperToCanvas(thumb, tw, th, 1, false, false, { recordCrossings: false });
             const item = {
                 name: (state.enText || state.arBaseText || 'design').slice(0, 24),
                 thumb: thumb.toDataURL('image/png'),
@@ -704,14 +1022,78 @@
         }
     }
 
-    // 12. UI Synchronization Helpers
+    // 12. UI Synchronization & Color Harmony Helpers
+    function syncColorPickersUI() {
+        document.getElementById('bgColorPicker').value = state.bgColor;
+        document.getElementById('enColorPicker').value = state.enColor;
+        document.getElementById('arColorPicker').value = state.arColor;
+        document.getElementById('bgHexText').textContent = state.bgColor;
+        document.getElementById('enHexText').textContent = state.enColor;
+        document.getElementById('arHexText').textContent = state.arColor;
+    }
+
+    function togglePhotoUploadBox() {
+        const box = document.getElementById('photoUploadBox');
+        if (box) box.style.display = state.bgStyle === 'photo' ? 'flex' : 'none';
+    }
+
+    function hexToHsl(hex) {
+        const { r, g, b } = hexToRgb(hex);
+        const rn = r / 255, gn = g / 255, bn = b / 255;
+        const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+        let h = 0, s = 0;
+        const l = (max + min) / 2;
+        if (max !== min) {
+            const d = max - min;
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6;
+            else if (max === gn) h = ((bn - rn) / d + 2) / 6;
+            else h = ((rn - gn) / d + 4) / 6;
+        }
+        return { h: h * 360, s: s * 100, l: l * 100 };
+    }
+
+    function hslToHex(h, s, l) {
+        const hn = ((h % 360) + 360) % 360;
+        const sn = Math.max(0, Math.min(100, s)) / 100;
+        const ln = Math.max(0, Math.min(100, l)) / 100;
+        const a = sn * Math.min(ln, 1 - ln);
+        const f = (n) => {
+            const k = (n + hn / 30) % 12;
+            const color = ln - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+            return Math.round(255 * color).toString(16).padStart(2, '0');
+        };
+        return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+    }
+
+    function harmonizePaletteFromBg() {
+        commitUndoCheckpoint(true);
+        const { h, s, l } = hexToHsl(state.bgColor);
+        const isDark = l < 50;
+        const enH = (h + 24) % 360;
+        const arH = (h + 195) % 360;
+        state.enColor = isDark
+            ? hslToHex(enH, Math.min(50, Math.max(18, s)), Math.min(55, l + 22))
+            : hslToHex(enH, Math.min(60, Math.max(20, s)), Math.max(28, l - 28));
+        state.arColor = isDark
+            ? hslToHex(arH, Math.min(82, Math.max(48, s + 25)), 78)
+            : hslToHex(arH, Math.min(78, Math.max(42, s + 25)), 24);
+        state.paletteId = 'custom';
+        document.getElementById('paletteTitle').textContent = 'Harmonized Custom';
+        syncColorPickersUI();
+        document.querySelectorAll('.palette-swatch-btn').forEach((btn) => btn.classList.remove('active'));
+        renderLivePreview();
+        scheduleVariantThumbs();
+        showToast('Harmonized English & Arabic contrast');
+    }
+
     function updateDownloadLabels() {
-        const spec = DEVICES[state.device];
+        const spec = DEVICES[state.device] || DEVICES.phone;
         const fmt = state.exportFormat === 'png-transparent' ? 'TRANSPARENT PNG' : state.exportFormat.toUpperCase();
         if (state.exportMode === 'mockup') {
             const m = getMockupExportSize(state.device);
             document.getElementById('downloadStageLabel').textContent = `Download Mockup (${m.width}×${m.height})`;
-            document.getElementById('modalDownloadBtn').textContent = `Download Mockup`;
+            document.getElementById('modalDownloadBtn').textContent = 'Download Mockup';
         } else {
             document.getElementById('downloadStageLabel').textContent = `Download ${fmt} (${spec.width}×${spec.height})`;
             document.getElementById('modalDownloadBtn').textContent = `Download ${fmt}`;
@@ -769,7 +1151,7 @@
         }
     }
 
-    function applyPalette(paletteId) {
+    function applyPalette(paletteId, skipRender = false) {
         const p = PALETTES.find((item) => item.id === paletteId);
         if (!p) return;
         state.paletteId = p.id;
@@ -779,22 +1161,44 @@
         state.pattern = p.pattern ? 'geometric' : 'none';
 
         document.getElementById('paletteTitle').textContent = p.name;
-        document.getElementById('bgColorPicker').value = p.bg;
-        document.getElementById('enColorPicker').value = p.en;
-        document.getElementById('arColorPicker').value = p.ar;
-        document.getElementById('bgHexText').textContent = p.bg;
-        document.getElementById('enHexText').textContent = p.en;
-        document.getElementById('arHexText').textContent = p.ar;
+        syncColorPickersUI();
         document.getElementById('patternSelect').value = state.pattern;
-
         document.querySelectorAll('.palette-swatch-btn').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.palette === p.id);
         });
-
-        renderLivePreview();
+        if (!skipRender) {
+            renderLivePreview();
+            scheduleVariantThumbs();
+        }
     }
 
-    function applyDevice(deviceId) {
+    function buildPaletteGrid() {
+        const grid = document.getElementById('paletteGrid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        const list = activePaletteGroup === 'all'
+            ? PALETTES
+            : PALETTES.filter((p) => p.group === activePaletteGroup || (activePaletteGroup === 'editorial' && p.group === 'manuscript'));
+        list.forEach((p) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'palette-swatch-btn' + (p.id === state.paletteId ? ' active' : '');
+            btn.dataset.palette = p.id;
+            btn.innerHTML = `
+              <span class="swatch-circle" style="background:${p.bg}">
+                <span style="background:${p.ar}"></span>
+              </span>
+              <span class="swatch-name">${p.name.split(' ')[0]}</span>
+            `;
+            btn.addEventListener('click', () => {
+                commitUndoCheckpoint(true);
+                applyPalette(p.id);
+            });
+            grid.appendChild(btn);
+        });
+    }
+
+    function applyDevice(deviceId, skipRender = false) {
         const spec = DEVICES[deviceId];
         if (!spec) return;
         state.device = deviceId;
@@ -818,10 +1222,11 @@
         notch.style.display = spec.notch ? 'flex' : 'none';
 
         updateDownloadLabels();
-        renderLivePreview();
+        if (!skipRender) renderLivePreview();
     }
 
     function applyPreset(preset) {
+        commitUndoCheckpoint(true);
         state.enText = preset.en;
         state.arBaseText = preset.ar;
         state.autoSync = true;
@@ -833,11 +1238,11 @@
         state.kashida = preset.kashida;
         state.arFont = preset.arFont;
         state.enFont = preset.enFont;
+        state.crossingOverrides = {};
 
         document.getElementById('enInput').value = preset.en;
         document.getElementById('arInput').value = preset.ar;
-        document.getElementById('kashidaSlider').value = preset.kashida;
-        document.getElementById('kashidaVal').textContent = `${preset.kashida}%`;
+        syncSlider('kashidaSlider', 'kashidaVal', preset.kashida, '%');
         document.getElementById('arFontSelect').value = preset.arFont;
         document.getElementById('enFontSelect').value = preset.enFont;
         syncFontPairingButtons();
@@ -848,7 +1253,6 @@
             btn.classList.toggle('active', selected);
             btn.setAttribute('aria-pressed', String(selected));
         });
-
         document.querySelectorAll('.preset-pill').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.preset === preset.en);
         });
@@ -856,16 +1260,21 @@
         syncPackGridActive();
         updateValidationUI();
         applyPalette(preset.palette);
-        preloadCanvasFonts().then(renderLivePreview);
+        preloadCanvasFonts().then(() => {
+            renderLivePreview();
+            scheduleVariantThumbs();
+        });
     }
 
     function applyPackItem(pack, item, num) {
+        commitUndoCheckpoint(true);
         state.pack = pack;
         state.packKey = pack === 'names99' ? ('names99:' + num) : pack === 'verses' ? ('verses:' + item.ref) : ('phrases:' + item.en);
         state.autoSync = true;
         state.subtitleCustom = false;
         state.enText = pack === 'verses' ? '' : item.en;
         state.arBaseText = item.ar;
+        state.crossingOverrides = {};
         if (pack === 'names99' || pack === 'verses') state.kashida = 0;
 
         state.packMeta = pack === 'verses'
@@ -873,15 +1282,11 @@
             : pack === 'names99'
                 ? { label: `99 Names • #${num} ${item.en}`, meaning: item.meaning, status: 'verified' }
                 : { label: `Phrase • ${item.en}`, meaning: item.meaning, status: 'verified' };
-
-        if (pack === 'verses') state.arFont = 'Amiri';
-        else if (pack === 'names99') state.arFont = 'Amiri';
-        else state.arFont = 'Amiri';
+        state.arFont = 'Amiri';
 
         document.getElementById('enInput').value = state.enText;
         document.getElementById('arInput').value = state.arBaseText;
-        document.getElementById('kashidaSlider').value = state.kashida;
-        document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
+        syncSlider('kashidaSlider', 'kashidaVal', state.kashida, '%');
         document.getElementById('arFontSelect').value = state.arFont;
         syncFontPairingButtons();
         setKashidaLock(pack === 'names99' || pack === 'verses');
@@ -889,23 +1294,16 @@
         document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
         syncPackGridActive();
         updateValidationUI();
-        preloadCanvasFonts().then(renderLivePreview);
+        preloadCanvasFonts().then(() => {
+            renderLivePreview();
+            scheduleVariantThumbs();
+        });
     }
 
-    let activePackTab = 'quick';
-    let names99SearchQuery = '';
-    let names99Page = 0;
-
-    // 8 balanced ranges -> crisp 2×4 jump grid with zero scrolling
+    // Universal Content Library
     const NAMES99_RANGES = [
-        { start: 0, end: 12 },
-        { start: 12, end: 24 },
-        { start: 24, end: 36 },
-        { start: 36, end: 48 },
-        { start: 48, end: 60 },
-        { start: 60, end: 72 },
-        { start: 72, end: 84 },
-        { start: 84, end: NAMES99.length },
+        { start: 0, end: 12 }, { start: 12, end: 24 }, { start: 24, end: 36 }, { start: 36, end: 48 },
+        { start: 48, end: 60 }, { start: 60, end: 72 }, { start: 72, end: 84 }, { start: 84, end: NAMES99.length },
     ];
 
     function buildNames99RangePills() {
@@ -918,9 +1316,8 @@
             btn.className = 'range-pill' + (idx === names99Page ? ' active' : '');
             btn.textContent = `${range.start + 1}–${range.end}`;
             btn.addEventListener('click', () => {
-                names99SearchQuery = '';
-                const input = document.getElementById('names99SearchInput');
-                if (input) input.value = '';
+                librarySearchQuery = '';
+                document.getElementById('librarySearchInput').value = '';
                 names99Page = idx;
                 buildPackGrid();
             });
@@ -928,70 +1325,61 @@
         });
     }
 
+    function getAllLibraryEntries() {
+        return [
+            ...QUICK_PRESETS.map((p) => ({ key: 'quick:' + p.en, ar: p.ar, en: p.en, preset: p, title: p.en, search: `${p.en} ${p.ar}` })),
+            ...NAMES99.map((n, i) => ({
+                key: 'names99:' + (i + 1), ar: n.ar, en: n.en, num: i + 1, item: n, pack: 'names99',
+                title: n.meaning, search: `${i + 1} ${n.en} ${n.ar} ${n.meaning}`,
+            })),
+            ...VERSES.map((v) => ({ key: 'verses:' + v.ref, ar: v.ar, en: v.ref, item: v, pack: 'verses', title: v.en, search: `${v.ref} ${v.ar} ${v.en}` })),
+            ...PHRASES.map((p) => ({ key: 'phrases:' + p.en, ar: p.ar, en: p.en, item: p, pack: 'phrases', title: p.meaning, search: `${p.en} ${p.ar} ${p.meaning}` })),
+        ];
+    }
+
     function buildPackGrid() {
         const grid = document.getElementById('packGrid');
         const nav99 = document.getElementById('names99Nav');
-        const pager = document.getElementById('names99Pager');
-        const rangesEl = document.getElementById('names99Ranges');
         const statusEl = document.getElementById('names99Status');
         const prevBtn = document.getElementById('names99Prev');
         const nextBtn = document.getElementById('names99Next');
         if (!grid) return;
         grid.innerHTML = '';
 
-        const isNames99 = activePackTab === 'names99';
+        const q = librarySearchQuery.trim().toLowerCase();
+        const isNames99 = activePackTab === 'names99' && !q;
         if (nav99) nav99.style.display = isNames99 ? 'flex' : 'none';
 
         let items = [];
-        if (activePackTab === 'quick') {
-            items = QUICK_PRESETS.map((p) => ({ key: 'quick:' + p.en, ar: p.ar, en: p.en, preset: p, title: p.en }));
-        } else if (isNames99) {
-            const all99 = NAMES99.map((n, i) => ({
-                key: 'names99:' + (i + 1),
-                ar: n.ar,
-                en: n.en,
-                num: i + 1,
-                item: n,
-                pack: 'names99',
-                title: n.meaning,
-                search: `${i + 1} ${n.en} ${n.ar} ${n.meaning}`,
-            }));
-            const q = names99SearchQuery.trim().toLowerCase();
-            if (q) {
-                items = all99.filter((entry) => entry.search.toLowerCase().includes(q));
-                if (pager) pager.style.display = 'flex';
-                if (rangesEl) rangesEl.style.display = 'none';
-                if (statusEl) statusEl.textContent = `${items.length} found`;
-                if (prevBtn) prevBtn.disabled = true;
-                if (nextBtn) nextBtn.disabled = true;
-            } else {
-                const range = NAMES99_RANGES[names99Page] || NAMES99_RANGES[0];
-                items = all99.slice(range.start, range.end);
-                if (pager) pager.style.display = 'flex';
-                if (rangesEl) rangesEl.style.display = 'grid';
-                if (statusEl) statusEl.textContent = `${range.start + 1}–${range.end} of ${NAMES99.length}`;
-                if (prevBtn) prevBtn.disabled = names99Page <= 0;
-                if (nextBtn) nextBtn.disabled = names99Page >= NAMES99_RANGES.length - 1;
-                document.querySelectorAll('#names99Ranges .range-pill').forEach((p, i) => {
-                    p.classList.toggle('active', i === names99Page);
-                });
-            }
+        const all = getAllLibraryEntries();
+        if (q) {
+            items = all.filter((e) => e.search.toLowerCase().includes(q)).slice(0, 36);
+        } else if (activePackTab === 'saved') {
+            items = all.filter((e) => favorites.has(e.key));
+        } else if (activePackTab === 'quick') {
+            items = all.filter((e) => e.preset);
+        } else if (activePackTab === 'names99') {
+            const range = NAMES99_RANGES[names99Page] || NAMES99_RANGES[0];
+            items = all.filter((e) => e.pack === 'names99').slice(range.start, range.end);
+            if (statusEl) statusEl.textContent = `${range.start + 1}–${range.end} of ${NAMES99.length}`;
+            if (prevBtn) prevBtn.disabled = names99Page <= 0;
+            if (nextBtn) nextBtn.disabled = names99Page >= NAMES99_RANGES.length - 1;
+            document.querySelectorAll('#names99Ranges .range-pill').forEach((p, i) => p.classList.toggle('active', i === names99Page));
         } else if (activePackTab === 'verses') {
-            items = VERSES.map((v) => ({ key: 'verses:' + v.ref, ar: v.ar, en: v.ref, item: v, pack: 'verses', title: v.en }));
+            items = all.filter((e) => e.pack === 'verses');
         } else {
-            items = PHRASES.map((p) => ({ key: 'phrases:' + p.en, ar: p.ar, en: p.en, item: p, pack: 'phrases', title: p.meaning }));
+            items = all.filter((e) => e.pack === 'phrases');
         }
 
-        // Compact 3-column grid for short names (12 items = 4 neat rows, zero scroll)
-        grid.classList.toggle('is-cols-3', activePackTab === 'quick' || isNames99);
-
-        // Smooth subtle fade when switching pages
+        grid.classList.toggle('is-cols-3', (activePackTab === 'quick' || isNames99) && !q);
         grid.classList.remove('is-paged');
         void grid.offsetWidth;
         grid.classList.add('is-paged');
 
         if (!items.length) {
-            grid.innerHTML = '<div class="pack-empty">No matching Name found. Try another number (1–99), word, or meaning.</div>';
+            grid.innerHTML = activePackTab === 'saved' && !q
+                ? '<div class="pack-empty">Star any Name, Verse, or Phrase to save it here for quick access.</div>'
+                : '<div class="pack-empty">No matching item found. Try another word, Arabic text, or number.</div>';
             return;
         }
 
@@ -1001,13 +1389,22 @@
             btn.className = 'pack-item';
             btn.dataset.packKey = entry.key;
             btn.title = entry.title;
-            btn.innerHTML = `${entry.num ? `<span class="pack-num">${entry.num}</span>` : ''}<span class="pack-ar">${entry.ar}</span><span class="pack-en">${entry.en}</span>`;
+            const isSaved = favorites.has(entry.key);
+            btn.innerHTML = `
+                ${entry.num ? `<span class="pack-num">${entry.num}</span>` : ''}
+                <span class="pack-fav${isSaved ? ' is-saved' : ''}" role="button" aria-label="${isSaved ? 'Remove bookmark' : 'Bookmark item'}" title="${isSaved ? 'Remove from Saved' : 'Save to ★ Saved'}">${isSaved ? '★' : '☆'}</span>
+                <span class="pack-ar">${entry.ar}</span>
+                <span class="pack-en">${entry.en}</span>`;
+            btn.querySelector('.pack-fav').addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (favorites.has(entry.key)) favorites.delete(entry.key);
+                else favorites.add(entry.key);
+                persistFavorites();
+                buildPackGrid();
+            });
             btn.addEventListener('click', () => {
-                if (entry.preset) {
-                    applyPreset(entry.preset);
-                } else {
-                    applyPackItem(entry.pack, entry.item, entry.num);
-                }
+                if (entry.preset) applyPreset(entry.preset);
+                else applyPackItem(entry.pack, entry.item, entry.num);
             });
             grid.appendChild(btn);
         });
@@ -1021,33 +1418,104 @@
         });
     }
 
-    function inspireMe() {
-        const r = Math.random();
-        if (r < 0.35) {
-            const p = QUICK_PRESETS[Math.floor(Math.random() * QUICK_PRESETS.length)];
-            applyPreset(p);
-        } else if (r < 0.6) {
-            const idx = Math.floor(Math.random() * NAMES99.length);
-            applyPackItem('names99', NAMES99[idx], idx + 1);
-        } else if (r < 0.8) {
-            const v = VERSES[Math.floor(Math.random() * VERSES.length)];
-            applyPackItem('verses', v);
-        } else {
-            const ph = PHRASES[Math.floor(Math.random() * PHRASES.length)];
-            applyPackItem('phrases', ph);
-        }
-        const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
-        applyPalette(pal.id);
-
-        if (Math.random() < 0.5) {
-            const styles = ['solid', 'radial', 'linear'];
-            state.bgStyle = styles[Math.floor(Math.random() * styles.length)];
-            document.getElementById('bgStyleSelect').value = state.bgStyle;
-        }
-        renderLivePreview();
+    // Live Mini-Canvas Thumbnails for Smart Composition Generator
+    function scheduleVariantThumbs() {
+        clearTimeout(variantThumbTimer);
+        variantThumbTimer = setTimeout(() => {
+            if (activeInspectorTab === 'weave') renderVariants();
+        }, 120);
     }
 
-    // Canvas does not reliably trigger webfont loads — preload the active pair, then render.
+    function renderVariants() {
+        const grid = document.getElementById('variantsGrid');
+        if (!grid || !window.KhattOptimizer) return;
+        const variants = window.KhattOptimizer.generateCompositionVariants(state, variantSeed);
+        grid.innerHTML = '';
+        variants.forEach((v) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'variant-card' + (activeVariantId === v.id ? ' active' : '');
+            const thumb = document.createElement('canvas');
+            thumb.className = 'variant-thumb';
+            thumb.width = 240;
+            thumb.height = 152;
+            const meta = document.createElement('div');
+            meta.className = 'variant-meta';
+            meta.innerHTML = `
+                <div class="variant-top">
+                    <span class="variant-title">${v.label}</span>
+                    <span class="variant-score">${v.score}</span>
+                </div>
+                <span class="variant-sub">${v.arFont.split(' ')[0]} · ${v.enFont.split(' ')[0]}${v.enStyle === 'outline' ? ' · Outline' : ''}</span>`;
+            btn.appendChild(thumb);
+            btn.appendChild(meta);
+            btn.addEventListener('click', () => {
+                commitUndoCheckpoint(true);
+                activeVariantId = v.id;
+                state.weave = v.weave;
+                state.arFont = v.arFont;
+                state.enFont = v.enFont;
+                state.enStyle = v.enStyle || 'solid';
+                state.weaveShadow = typeof v.weaveShadow === 'number' ? v.weaveShadow : state.weaveShadow;
+                state.enSizeScale = v.enSizeScale;
+                state.arSizeScale = v.arSizeScale;
+                state.offsetY = v.offsetY;
+                state.arOffsetX = v.arOffsetX;
+                state.arAngle = v.arAngle;
+                state.enTracking = v.enTracking;
+                state.kashida = v.kashida;
+                state.weaveFlip = v.weaveFlip;
+                state.crossingOverrides = {};
+                applySnapshot(currentSnapshot());
+                renderVariants();
+                preloadCanvasFonts().then(renderLivePreview);
+            });
+            grid.appendChild(btn);
+
+            if (typeof window.renderStateSnapshot === 'function') {
+                window.renderStateSnapshot(thumb, 120, 76, 2, {
+                    weave: v.weave,
+                    arFont: v.arFont,
+                    enFont: v.enFont,
+                    enStyle: v.enStyle || 'solid',
+                    weaveShadow: typeof v.weaveShadow === 'number' ? v.weaveShadow : 30,
+                    enSizeScale: v.enSizeScale,
+                    arSizeScale: v.arSizeScale,
+                    offsetY: v.offsetY,
+                    arOffsetX: v.arOffsetX,
+                    arAngle: v.arAngle,
+                    enTracking: v.enTracking,
+                    kashida: v.kashida,
+                    weaveFlip: v.weaveFlip,
+                    crossingOverrides: {},
+                    device: 'square',
+                    showSubtitle: false,
+                });
+            }
+        });
+    }
+
+    function inspireMe() {
+        commitUndoCheckpoint(true);
+        const r = Math.random();
+        if (r < 0.35) applyPreset(QUICK_PRESETS[Math.floor(Math.random() * QUICK_PRESETS.length)]);
+        else if (r < 0.6) {
+            const idx = Math.floor(Math.random() * NAMES99.length);
+            applyPackItem('names99', NAMES99[idx], idx + 1);
+        } else if (r < 0.8) applyPackItem('verses', VERSES[Math.floor(Math.random() * VERSES.length)]);
+        else applyPackItem('phrases', PHRASES[Math.floor(Math.random() * PHRASES.length)]);
+
+        applyPalette(PALETTES[Math.floor(Math.random() * PALETTES.length)].id, true);
+        if (Math.random() < 0.65) {
+            const styles = ['solid', 'radial', 'linear', 'aurora', 'velvet'];
+            state.bgStyle = styles[Math.floor(Math.random() * styles.length)];
+            document.getElementById('bgStyleSelect').value = state.bgStyle;
+            togglePhotoUploadBox();
+        }
+        renderLivePreview();
+        scheduleVariantThumbs();
+    }
+
     function ensureFontLoaded(weight, family) {
         if (!document.fonts || !document.fonts.load) return Promise.resolve();
         return document.fonts.load(`${weight} 32px "${family}"`).catch(() => null);
@@ -1059,9 +1527,7 @@
         return Promise.all([
             ensureFontLoaded(enWeight, state.enFont),
             ensureFontLoaded(arWeight, state.arFont),
-            window.KhattVectorEngine
-                ? window.KhattVectorEngine.loadPair(state.arFont, state.enFont)
-                : Promise.resolve(false),
+            window.KhattVectorEngine ? window.KhattVectorEngine.loadPair(state.arFont, state.enFont) : Promise.resolve(false),
         ]).then(() => {
             updateVectorStatus();
             return true;
@@ -1098,7 +1564,7 @@
             const renderStatus = vector.getLastRenderStatus?.();
             if (renderStatus?.mode === 'active') {
                 status.dataset.state = 'ready';
-                status.lastElementChild.textContent = 'Outline weave active for this preview';
+                status.lastElementChild.textContent = 'Outline weave active (supports tilt, foil & shadows)';
             } else if (renderStatus?.mode === 'fallback') {
                 status.dataset.state = 'fallback';
                 status.lastElementChild.textContent = 'Canvas fallback active for this text and font pair';
@@ -1110,7 +1576,7 @@
         }
         if (!vector.supportsPair(state.arFont, state.enFont)) {
             status.dataset.state = 'fallback';
-            status.lastElementChild.textContent = 'Canvas fallback · use Geometric, Flowing or Classic for vector paths';
+            status.lastElementChild.textContent = 'Canvas fallback · use Bold, Tall, or Classic for vector paths';
             return;
         }
         const failed = vector.hasFailedFont(state.arFont) || vector.hasFailedFont(state.enFont);
@@ -1126,31 +1592,11 @@
         const icon = document.querySelector('.weave-guidance-icon');
         if (!title || !text) return;
         const guidance = {
-            'through-weave': {
-                title: 'Alternating crossings',
-                text: 'Arabic strokes move in front of one letter and behind the next. Dots stay in front.',
-                icon: '↕',
-            },
-            alternating: {
-                title: 'Front-first sequence',
-                text: 'The first crossing passes in front, the next slips behind, then the order repeats.',
-                icon: '⇅',
-            },
-            knockout: {
-                title: 'Clear separation',
-                text: 'A slim background edge keeps the Arabic and English strokes distinct.',
-                icon: '◌',
-            },
-            'arabic-front': {
-                title: 'Calligraphy on top',
-                text: 'Arabic strokes stay in front of the English lettering. Dots stay visible above both.',
-                icon: '↥',
-            },
-        }[state.weave] || {
-            title: 'Alternating crossings',
-            text: 'Arabic strokes weave across the English letters. Dots stay in front.',
-            icon: '↕',
-        };
+            'through-weave': { title: 'Alternating crossings', text: 'Arabic strokes move over and under letters. Click Crossings to toggle any intersection.', icon: '↕' },
+            alternating: { title: 'Front-first sequence', text: 'The first crossing passes in front, the next slips behind, then repeats.', icon: '⇅' },
+            knockout: { title: 'Clear separation', text: 'A slim background edge keeps Arabic and English strokes crisp and distinct.', icon: '◌' },
+            'arabic-front': { title: 'Calligraphy on top', text: 'Arabic strokes stay in front of English lettering. Dots remain above both.', icon: '↥' },
+        }[state.weave] || { title: 'Alternating crossings', text: 'Arabic strokes weave across English letters.', icon: '↕' };
         title.textContent = guidance.title;
         text.textContent = guidance.text;
         if (icon) icon.textContent = guidance.icon;
@@ -1164,10 +1610,151 @@
         });
     }
 
-    // 13. Bootstrap & Event Wiring
+    function buildTashkeelBar() {
+        const bar = document.getElementById('tashkeelBar');
+        if (!bar || typeof TASHKEEL_MARKS === 'undefined') return;
+        bar.innerHTML = '';
+        TASHKEEL_MARKS.forEach((mark) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tashkeel-btn';
+            btn.title = `Insert ${mark.name}`;
+            btn.textContent = `ـ${mark.char}`;
+            btn.addEventListener('click', () => {
+                const input = document.getElementById('arInput');
+                if (!input) return;
+                commitUndoCheckpoint(true);
+                const start = input.selectionStart ?? input.value.length;
+                const end = input.selectionEnd ?? input.value.length;
+                input.value = input.value.slice(0, start) + mark.char + input.value.slice(end);
+                state.arBaseText = input.value.replace(/ـ+/g, '');
+                state.autoSync = false;
+                input.focus();
+                input.setSelectionRange(start + mark.char.length, start + mark.char.length);
+                updateValidationUI();
+                renderLivePreview();
+            });
+            bar.appendChild(btn);
+        });
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'tashkeel-btn is-clear';
+        clearBtn.textContent = 'Clear Marks';
+        clearBtn.title = 'Remove all Tashkeel diacritics from Arabic text';
+        clearBtn.addEventListener('click', () => {
+            const input = document.getElementById('arInput');
+            if (!input) return;
+            commitUndoCheckpoint(true);
+            input.value = input.value.replace(/[\u064B-\u065F\u0670]/g, '');
+            state.arBaseText = input.value.replace(/ـ+/g, '');
+            state.autoSync = false;
+            updateValidationUI();
+            renderLivePreview();
+        });
+        bar.appendChild(clearBtn);
+    }
+
+    // 13. Direct Canvas Drag & Magnetic Center Snapping
+    function wireCanvasDrag() {
+        let startX = 0;
+        let startY = 0;
+        let baseOx = 0;
+        let baseOy = 0;
+        let moved = false;
+
+        previewCanvas.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 || state.editCrossings) return;
+            isCanvasDragging = true;
+            moved = false;
+            startX = e.clientX;
+            startY = e.clientY;
+            baseOx = state.arOffsetX || 0;
+            baseOy = state.offsetY || 0;
+            dragSnapGuides = { snapX: false, snapY: false };
+            previewCanvas.setPointerCapture(e.pointerId);
+        });
+
+        previewCanvas.addEventListener('pointermove', (e) => {
+            if (!isCanvasDragging) return;
+            const rect = previewCanvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const dxPct = ((e.clientX - startX) / rect.width) * 100;
+            const dyPct = ((e.clientY - startY) / rect.height) * 100;
+            if (!moved && Math.hypot(dxPct, dyPct) > 0.4) {
+                commitUndoCheckpoint(true);
+                moved = true;
+            }
+            let nextX = Math.max(-20, Math.min(20, Math.round(baseOx + dxPct)));
+            let nextY = Math.max(-25, Math.min(25, Math.round(baseOy + dyPct)));
+            const snapX = Math.abs(nextX) <= 1;
+            const snapY = Math.abs(nextY) <= 1;
+            if (snapX) nextX = 0;
+            if (snapY) nextY = 0;
+            state.arOffsetX = nextX;
+            state.offsetY = nextY;
+            dragSnapGuides = { snapX, snapY };
+            syncSlider('arOffsetXSlider', 'arOffsetXVal', state.arOffsetX, '%', true);
+            syncSlider('offsetSlider', 'offsetVal', state.offsetY, '%', true);
+            renderLivePreview();
+        });
+
+        const endDrag = () => {
+            if (!isCanvasDragging) return;
+            isCanvasDragging = false;
+            dragSnapGuides = null;
+            renderLivePreview();
+        };
+        previewCanvas.addEventListener('pointerup', endDrag);
+        previewCanvas.addEventListener('pointercancel', endDrag);
+        previewCanvas.addEventListener('dblclick', () => {
+            commitUndoCheckpoint(true);
+            state.arOffsetX = 0;
+            state.offsetY = -2;
+            syncSlider('arOffsetXSlider', 'arOffsetXVal', 0, '%', true);
+            syncSlider('offsetSlider', 'offsetVal', -2, '%', true);
+            renderLivePreview();
+            showToast('Centered Arabic calligraphy');
+        });
+    }
+
+    function loadBgPhotoFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+            showToast('Please select a valid image file');
+            return;
+        }
+        if (photoObjectUrl) URL.revokeObjectURL(photoObjectUrl);
+        photoObjectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            window.__khattBgPhoto = img;
+            state.bgStyle = 'photo';
+            document.getElementById('bgStyleSelect').value = 'photo';
+            document.getElementById('photoStatus').textContent = file.name;
+            document.getElementById('removePhotoBtn').style.display = 'inline-flex';
+            togglePhotoUploadBox();
+            renderLivePreview();
+            showToast('Background photo loaded');
+        };
+        img.onerror = () => showToast('Could not load that image');
+        img.src = photoObjectUrl;
+    }
+
+    // 14. Bootstrap & Event Wiring
     function init() {
         try {
-            // Build Top Preset Pills
+            // Theme init
+            applyTheme(loadInitialTheme());
+            document.getElementById('themeToggleBtn').addEventListener('click', () => {
+                const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+                applyTheme(cur === 'dark' ? 'light' : 'dark');
+            });
+
+            // 4-tab Inspector
+            document.querySelectorAll('.inspector-tab').forEach((tab) => {
+                tab.addEventListener('click', () => switchInspectorTab(tab.dataset.tab));
+            });
+
+            // Top Preset Pills
             const presetStrip = document.getElementById('presetStrip');
             QUICK_PRESETS.forEach((preset, idx) => {
                 const btn = document.createElement('button');
@@ -1179,105 +1766,88 @@
                 presetStrip.appendChild(btn);
             });
 
-            // Build Palette Swatch Grid
-            const paletteGrid = document.getElementById('paletteGrid');
-            PALETTES.forEach((p) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'palette-swatch-btn' + (p.id === state.paletteId ? ' active' : '');
-                btn.dataset.palette = p.id;
-                btn.innerHTML = `
-      <span class="swatch-circle" style="background:${p.bg}">
-        <span style="background:${p.ar}"></span>
-      </span>
-      <span class="swatch-name">${p.name.split(' ')[0]}</span>
-    `;
-                btn.addEventListener('click', () => applyPalette(p.id));
-                paletteGrid.appendChild(btn);
+            buildTashkeelBar();
+            buildPaletteGrid();
+            buildNames99RangePills();
+            buildPackGrid();
+
+            // Palette category filters
+            document.querySelectorAll('#paletteFilters .range-pill').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    activePaletteGroup = btn.dataset.group;
+                    document.querySelectorAll('#paletteFilters .range-pill').forEach((b) => b.classList.toggle('active', b === btn));
+                    buildPaletteGrid();
+                });
             });
 
-            // Content Library tabs & grid
+            // Color swap & harmonizer
+            document.getElementById('swapColorsBtn').addEventListener('click', () => {
+                commitUndoCheckpoint(true);
+                const tmp = state.enColor;
+                state.enColor = state.arColor;
+                state.arColor = tmp;
+                state.paletteId = 'custom';
+                document.getElementById('paletteTitle').textContent = 'Swapped Palette';
+                syncColorPickersUI();
+                document.querySelectorAll('.palette-swatch-btn').forEach((btn) => btn.classList.remove('active'));
+                renderLivePreview();
+                scheduleVariantThumbs();
+            });
+            document.getElementById('harmonizeColorsBtn').addEventListener('click', harmonizePaletteFromBg);
+
+            // Content Library tabs & universal search
             document.querySelectorAll('.pack-tab').forEach((tab) => {
                 tab.addEventListener('click', () => {
                     activePackTab = tab.dataset.pack;
                     document.querySelectorAll('.pack-tab').forEach((t) => t.classList.toggle('active', t === tab));
                     document.getElementById('packLabel').textContent = {
-                        quick: 'Quick Names',
-                        names99: '99 Names of Allah',
-                        verses: 'Quranic Verses',
-                        phrases: 'Phrases',
+                        quick: 'Quick Names', names99: '99 Names of Allah', verses: 'Quranic Verses', phrases: 'Phrases', saved: 'Saved Favorites',
                     }[activePackTab];
                     buildPackGrid();
                 });
             });
-            buildNames99RangePills();
-            buildPackGrid();
-
-            // Dedicated 99 Names Search & Pager (no scrolling required)
-            document.getElementById('names99SearchInput').addEventListener('input', (e) => {
-                names99SearchQuery = e.target.value || '';
+            document.getElementById('librarySearchInput').addEventListener('input', (e) => {
+                librarySearchQuery = e.target.value || '';
                 buildPackGrid();
             });
-
             document.getElementById('names99Prev').addEventListener('click', () => {
-                if (names99Page > 0) {
-                    names99Page -= 1;
-                    buildPackGrid();
-                }
+                if (names99Page > 0) { names99Page -= 1; buildPackGrid(); }
             });
-
             document.getElementById('names99Next').addEventListener('click', () => {
-                if (names99Page < NAMES99_RANGES.length - 1) {
-                    names99Page += 1;
-                    buildPackGrid();
-                }
+                if (names99Page < NAMES99_RANGES.length - 1) { names99Page += 1; buildPackGrid(); }
             });
 
-            // Subtitle toggle & custom text
-            document.getElementById('showSubtitleToggle').addEventListener('change', (e) => {
-                state.showSubtitle = e.target.checked;
-                const subInput = document.getElementById('subtitleInput');
-                subInput.style.display = state.showSubtitle ? 'block' : 'none';
-                if (state.showSubtitle && !state.subtitleCustom) {
-                    subInput.value = getAutoSubtitle();
-                }
-                renderLivePreview();
-            });
-
-            document.getElementById('subtitleInput').addEventListener('input', (e) => {
-                state.subtitleText = e.target.value;
-                state.subtitleCustom = state.subtitleText.trim().length > 0;
-                renderLivePreview();
-            });
-
-            // English Name Input
+            // Inputs & Subtitles
             document.getElementById('enInput').addEventListener('input', (e) => {
+                commitUndoCheckpoint();
                 state.enText = e.target.value;
                 state.pack = 'custom';
                 state.packKey = null;
                 state.packMeta = null;
+                state.crossingOverrides = {};
                 setKashidaLock(false);
                 document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
                 syncPackGridActive();
                 updateValidationUI();
                 renderLivePreview();
+                scheduleVariantThumbs();
             });
-
-            // Direct Arabic Input
             document.getElementById('arInput').addEventListener('input', (e) => {
+                commitUndoCheckpoint();
                 state.arBaseText = e.target.value.replace(/ـ+/g, '');
                 state.autoSync = false;
                 state.pack = 'custom';
                 state.packKey = null;
                 state.packMeta = null;
+                state.crossingOverrides = {};
                 setKashidaLock(false);
                 syncPackGridActive();
                 updateValidationUI();
                 renderLivePreview();
+                scheduleVariantThumbs();
             });
-
-            // Auto-Translate Button
             document.getElementById('autoTranslateBtn').addEventListener('click', () => {
+                commitUndoCheckpoint(true);
                 state.autoSync = true;
                 state.pack = 'custom';
                 state.packKey = null;
@@ -1287,10 +1857,90 @@
                 updateValidationUI();
                 renderLivePreview();
             });
+            document.getElementById('showSubtitleToggle').addEventListener('change', (e) => {
+                commitUndoCheckpoint(true);
+                state.showSubtitle = e.target.checked;
+                const subInput = document.getElementById('subtitleInput');
+                subInput.style.display = state.showSubtitle ? 'block' : 'none';
+                if (state.showSubtitle && !state.subtitleCustom) subInput.value = getAutoSubtitle();
+                renderLivePreview();
+            });
+            document.getElementById('subtitleInput').addEventListener('input', (e) => {
+                commitUndoCheckpoint();
+                state.subtitleText = e.target.value;
+                state.subtitleCustom = state.subtitleText.trim().length > 0;
+                renderLivePreview();
+            });
+            document.getElementById('eyebrowInput').addEventListener('input', (e) => {
+                commitUndoCheckpoint();
+                state.eyebrowText = e.target.value;
+                renderLivePreview();
+            });
 
-            // Weave Mode Cards
+            // Stage Bar Controls (Undo/Redo, Crossings, Guides, Zoom, Clock)
+            document.getElementById('undoBtn').addEventListener('click', undo);
+            document.getElementById('redoBtn').addEventListener('click', redo);
+
+            const editCrossingsBtn = document.getElementById('editCrossingsBtn');
+            const toggleEditCrossings = () => {
+                state.editCrossings = !state.editCrossings;
+                editCrossingsBtn.classList.toggle('active', state.editCrossings);
+                editCrossingsBtn.setAttribute('aria-pressed', String(state.editCrossings));
+                renderLivePreview();
+                showToast(state.editCrossings ? 'Click any numbered crossing dot on canvas to flip it' : 'Crossing editor off');
+            };
+            editCrossingsBtn.addEventListener('click', toggleEditCrossings);
+
+            const safeGuidesBtn = document.getElementById('safeGuidesBtn');
+            const toggleSafeGuides = () => {
+                state.showSafeZones = !state.showSafeZones;
+                safeGuidesBtn.classList.toggle('active', state.showSafeZones);
+                safeGuidesBtn.setAttribute('aria-pressed', String(state.showSafeZones));
+                renderLivePreview();
+            };
+            safeGuidesBtn.addEventListener('click', toggleSafeGuides);
+
+            const stageZoomBtn = document.getElementById('stageZoomBtn');
+            const canvasViewport = document.getElementById('canvasViewport');
+            stageZoomBtn.addEventListener('click', () => {
+                const zoomed = canvasViewport.classList.toggle('is-zoomed');
+                stageZoomBtn.classList.toggle('active', zoomed);
+                stageZoomBtn.setAttribute('aria-pressed', String(zoomed));
+                stageZoomBtn.firstElementChild.textContent = zoomed ? '132%' : 'Fit';
+            });
+
+            document.getElementById('clockPreviewToggle').addEventListener('change', (e) => {
+                state.showClock = e.target.checked;
+                renderLivePreview();
+            });
+
+            // Motion Studio playback & duration
+            buildMotionPresetChips();
+            syncMotionUI();
+            document.getElementById('motionPlayBtn').addEventListener('click', toggleMotionLoop);
+            document.getElementById('motionCardPlayBtn').addEventListener('click', toggleMotionLoop);
+            document.querySelectorAll('#motionDurationToggle .seg-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.motionDuration = Number(btn.dataset.duration) || 4;
+                    syncMotionUI();
+                });
+            });
+
+            // Layout Mode switcher (Weave / Stacked / Emblem / Vertical)
+            document.querySelectorAll('#layoutModeToggle .seg-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    commitUndoCheckpoint(true);
+                    state.layoutMode = btn.dataset.layout || 'interlocked';
+                    document.querySelectorAll('#layoutModeToggle .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+                    renderLivePreview();
+                    scheduleVariantThumbs();
+                });
+            });
+
+            // Weave Mode & Crossings Controls
             document.querySelectorAll('#weaveGrid .choice-card').forEach((btn) => {
                 btn.addEventListener('click', () => {
+                    commitUndoCheckpoint(true);
                     state.weave = btn.dataset.weave;
                     document.querySelectorAll('#weaveGrid .choice-card').forEach((b) => {
                         const selected = b === btn;
@@ -1301,173 +1951,97 @@
                     renderLivePreview();
                 });
             });
-
-            window.addEventListener('khatt-vector-ready', () => {
-                preloadCanvasFonts().then(renderLivePreview);
-            });
-            window.addEventListener('khatt-vector-error', () => {
-                updateVectorStatus();
-                renderLivePreview();
-            });
-
-            // Sliders
-            document.getElementById('kashidaSlider').addEventListener('input', (e) => {
-                state.kashida = Number(e.target.value);
-                document.getElementById('kashidaVal').textContent = `${state.kashida}%`;
-                document.getElementById('kashidaPreview').textContent = applyKashida(state.arBaseText, state.kashida) || '—';
-                renderLivePreview();
-            });
-
-            document.getElementById('scaleSlider').addEventListener('input', (e) => {
-                state.scale = Number(e.target.value);
-                document.getElementById('scaleVal').textContent = `${state.scale}%`;
-                renderLivePreview();
-            });
-
-            document.getElementById('enSizeSlider').addEventListener('input', (e) => {
-                state.enSizeScale = Number(e.target.value);
-                document.getElementById('enSizeVal').textContent = `${state.enSizeScale}%`;
-                renderLivePreview();
-            });
-
-            document.getElementById('arSizeSlider').addEventListener('input', (e) => {
-                state.arSizeScale = Number(e.target.value);
-                document.getElementById('arSizeVal').textContent = `${state.arSizeScale}%`;
-                renderLivePreview();
-            });
-
-            document.getElementById('offsetSlider').addEventListener('input', (e) => {
-                state.offsetY = Number(e.target.value);
-                document.getElementById('offsetVal').textContent = `${state.offsetY > 0 ? '+' : ''}${state.offsetY}%`;
-                renderLivePreview();
-            });
-
-            document.getElementById('arOffsetXSlider').addEventListener('input', (e) => {
-                state.arOffsetX = Number(e.target.value);
-                document.getElementById('arOffsetXVal').textContent = `${state.arOffsetX > 0 ? '+' : ''}${state.arOffsetX}%`;
-                renderLivePreview();
-            });
-
-            document.getElementById('arAngleSlider').addEventListener('input', (e) => {
-                state.arAngle = Number(e.target.value);
-                document.getElementById('arAngleVal').textContent = `${state.arAngle}°`;
-                renderLivePreview();
-            });
-
-            document.getElementById('enTrackingSlider').addEventListener('input', (e) => {
-                state.enTracking = Number(e.target.value);
-                document.getElementById('enTrackingVal').textContent = `${state.enTracking > 0 ? '+' : ''}${state.enTracking}%`;
-                renderLivePreview();
-            });
-
             document.getElementById('flipWeaveBtn').addEventListener('click', () => {
-                recordHistory();
+                commitUndoCheckpoint(true);
                 state.weaveFlip = !state.weaveFlip;
                 renderLivePreview();
-                showToast(state.weaveFlip ? 'Weave crossing flipped (under-first)' : 'Weave crossing standard (over-first)');
+                showToast(state.weaveFlip ? 'Weave flipped (under-first)' : 'Weave standard (over-first)');
+            });
+            document.getElementById('resetCrossingsBtn').addEventListener('click', () => {
+                commitUndoCheckpoint(true);
+                state.crossingOverrides = {};
+                renderLivePreview();
+                showToast('Reset individual crossing overrides');
             });
 
-            // Undo / Redo history stack
-            const undoStack = [];
-            const redoStack = [];
-            let historyLocked = false;
-
-            function syncHistoryButtons() {
-                const u = document.getElementById('undoBtn');
-                const r = document.getElementById('redoBtn');
-                if (u) u.disabled = undoStack.length === 0;
-                if (r) r.disabled = redoStack.length === 0;
-            }
-
-            function recordHistory() {
-                if (historyLocked) return;
-                const snap = JSON.stringify(currentSnapshot());
-                if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
-                undoStack.push(snap);
-                if (undoStack.length > 30) undoStack.shift();
-                redoStack.length = 0;
-                syncHistoryButtons();
-            }
-
-            function undo() {
-                if (!undoStack.length) return;
-                redoStack.push(JSON.stringify(currentSnapshot()));
-                const prev = JSON.parse(undoStack.pop());
-                historyLocked = true;
-                applySnapshot(prev);
-                historyLocked = false;
-                syncHistoryButtons();
-                showToast('Undid change');
-            }
-
-            function redo() {
-                if (!redoStack.length) return;
-                undoStack.push(JSON.stringify(currentSnapshot()));
-                const next = JSON.parse(redoStack.pop());
-                historyLocked = true;
-                applySnapshot(next);
-                historyLocked = false;
-                syncHistoryButtons();
-                showToast('Redid change');
-            }
-
-            document.getElementById('undoBtn').addEventListener('click', undo);
-            document.getElementById('redoBtn').addEventListener('click', redo);
-
-            // Smart Composition Generator (4 ranked variations)
-            let variantSeed = 2026;
-            let activeVariantId = null;
-
-            function renderVariants() {
-                const grid = document.getElementById('variantsGrid');
-                if (!grid || !window.KhattOptimizer) return;
-                const variants = window.KhattOptimizer.generateCompositionVariants(state, variantSeed);
-                grid.innerHTML = '';
-                variants.forEach((v) => {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'variant-card' + (activeVariantId === v.id ? ' active' : '');
-                    btn.innerHTML = `
-                        <div class="variant-top">
-                            <span class="variant-title">${v.label}</span>
-                            <span class="variant-score">${v.score}</span>
-                        </div>
-                        <span class="variant-sub">${v.arFont.split(' ')[0]} · ${v.enFont.split(' ')[0]}</span>
-                    `;
-                    btn.addEventListener('click', () => {
-                        recordHistory();
-                        activeVariantId = v.id;
-                        state.weave = v.weave;
-                        state.arFont = v.arFont;
-                        state.enFont = v.enFont;
-                        state.enSizeScale = v.enSizeScale;
-                        state.arSizeScale = v.arSizeScale;
-                        state.offsetY = v.offsetY;
-                        state.arOffsetX = v.arOffsetX;
-                        state.arAngle = v.arAngle;
-                        state.enTracking = v.enTracking;
-                        state.kashida = v.kashida;
-                        state.weaveFlip = v.weaveFlip;
-                        applySnapshot(currentSnapshot());
-                        renderVariants();
-                        preloadCanvasFonts().then(renderLivePreview);
-                    });
-                    grid.appendChild(btn);
+            // Bind range sliders cleanly
+            const bindSlider = (id, valId, prop, suffix = '%', signed = false, after = null) => {
+                const el = document.getElementById(id);
+                const vEl = document.getElementById(valId);
+                if (!el) return;
+                el.addEventListener('input', (e) => {
+                    commitUndoCheckpoint();
+                    const v = Number(e.target.value);
+                    state[prop] = v;
+                    if (vEl) vEl.textContent = `${signed && v > 0 ? '+' : ''}${v}${suffix}`;
+                    if (after) after(v);
+                    renderLivePreview();
                 });
-            }
+            };
+            bindSlider('weaveShadowSlider', 'weaveShadowVal', 'weaveShadow', '%');
+            bindSlider('kashidaSlider', 'kashidaVal', 'kashida', '%', false, () => {
+                document.getElementById('kashidaPreview').textContent = applyKashida(state.arBaseText, state.kashida) || '—';
+            });
+            bindSlider('scaleSlider', 'scaleVal', 'scale', '%');
+            bindSlider('enSizeSlider', 'enSizeVal', 'enSizeScale', '%');
+            bindSlider('arSizeSlider', 'arSizeVal', 'arSizeScale', '%');
+            bindSlider('offsetSlider', 'offsetVal', 'offsetY', '%', true);
+            bindSlider('arOffsetXSlider', 'arOffsetXVal', 'arOffsetX', '%', true);
+            bindSlider('arAngleSlider', 'arAngleVal', 'arAngle', '°');
+            bindSlider('enTrackingSlider', 'enTrackingVal', 'enTracking', '%', true);
+            bindSlider('enOpacitySlider', 'enOpacityVal', 'enOpacity', '%');
+            bindSlider('arGlowSlider', 'arGlowVal', 'arGlow', '%');
+            bindSlider('grainSlider', 'grainVal', 'grain', '%');
+            bindSlider('patternOpacitySlider', 'patternOpacityVal', 'patternOpacity', '%');
+            bindSlider('patternScaleSlider', 'patternScaleVal', 'patternScale', '%');
+            bindSlider('photoBlurSlider', 'photoBlurVal', 'photoBlur', 'px');
+            bindSlider('photoDimSlider', 'photoDimVal', 'photoDim', '%');
 
+            // English Style, English Case, Clock Style, SVG Mode
+            document.querySelectorAll('#enStyleToggle .seg-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    commitUndoCheckpoint(true);
+                    state.enStyle = btn.dataset.enStyle;
+                    document.querySelectorAll('#enStyleToggle .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+                    renderLivePreview();
+                });
+            });
+            document.querySelectorAll('#enCaseToggle .seg-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    commitUndoCheckpoint(true);
+                    state.enCase = btn.dataset.enCase;
+                    document.querySelectorAll('#enCaseToggle .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+                    renderLivePreview();
+                });
+            });
+            document.querySelectorAll('#clockStyleToggle .seg-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.clockStyle = btn.dataset.clockStyle;
+                    document.querySelectorAll('#clockStyleToggle .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+                    renderLivePreview();
+                });
+            });
+            document.querySelectorAll('#svgModeToggle .seg-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.svgMode = btn.dataset.svgMode === 'full' ? 'full' : 'lettering';
+                    document.querySelectorAll('#svgModeToggle .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+                });
+            });
+
+            // Smart Composition Generator
             document.getElementById('generateVariantsBtn').addEventListener('click', () => {
                 variantSeed = (variantSeed * 1664525 + 1013904223) >>> 0;
                 activeVariantId = null;
                 renderVariants();
                 showToast('Generated 4 new ranked compositions');
             });
-            renderVariants();
 
             document.getElementById('resetTypeBtn').addEventListener('click', () => {
-                recordHistory();
+                commitUndoCheckpoint(true);
                 state.arFont = DEFAULT_STATE.arFont;
                 state.enFont = DEFAULT_STATE.enFont;
+                state.enStyle = DEFAULT_STATE.enStyle;
+                state.enCase = DEFAULT_STATE.enCase;
                 state.scale = DEFAULT_STATE.scale;
                 state.enSizeScale = DEFAULT_STATE.enSizeScale;
                 state.arSizeScale = DEFAULT_STATE.arSizeScale;
@@ -1476,28 +2050,13 @@
                 state.arAngle = DEFAULT_STATE.arAngle;
                 state.enTracking = DEFAULT_STATE.enTracking;
                 state.weaveFlip = DEFAULT_STATE.weaveFlip;
-                document.getElementById('arFontSelect').value = state.arFont;
-                document.getElementById('enFontSelect').value = state.enFont;
-                document.getElementById('scaleSlider').value = state.scale;
-                document.getElementById('scaleVal').textContent = '100%';
-                document.getElementById('enSizeSlider').value = state.enSizeScale;
-                document.getElementById('enSizeVal').textContent = '100%';
-                document.getElementById('arSizeSlider').value = state.arSizeScale;
-                document.getElementById('arSizeVal').textContent = '100%';
-                document.getElementById('offsetSlider').value = state.offsetY;
-                document.getElementById('offsetVal').textContent = '-2%';
-                document.getElementById('arOffsetXSlider').value = 0;
-                document.getElementById('arOffsetXVal').textContent = '0%';
-                document.getElementById('arAngleSlider').value = 0;
-                document.getElementById('arAngleVal').textContent = '0°';
-                document.getElementById('enTrackingSlider').value = 0;
-                document.getElementById('enTrackingVal').textContent = '0%';
-                syncFontPairingButtons();
-                preloadCanvasFonts().then(renderLivePreview);
+                state.crossingOverrides = {};
+                applySnapshot(currentSnapshot());
             });
 
             document.querySelectorAll('#fontPairingGrid .font-pair-button').forEach((btn) => {
                 btn.addEventListener('click', () => {
+                    commitUndoCheckpoint(true);
                     state.arFont = btn.dataset.arFont;
                     state.enFont = btn.dataset.enFont;
                     document.getElementById('arFontSelect').value = state.arFont;
@@ -1506,151 +2065,261 @@
                     preloadCanvasFonts().then(renderLivePreview);
                 });
             });
-
-            // Font Selectors
             document.getElementById('arFontSelect').addEventListener('change', (e) => {
+                commitUndoCheckpoint(true);
                 state.arFont = e.target.value;
                 syncFontPairingButtons();
                 preloadCanvasFonts().then(renderLivePreview);
             });
-
             document.getElementById('enFontSelect').addEventListener('change', (e) => {
+                commitUndoCheckpoint(true);
                 state.enFont = e.target.value;
                 syncFontPairingButtons();
                 preloadCanvasFonts().then(renderLivePreview);
             });
 
-            // Custom Color Pickers
-            document.getElementById('bgColorPicker').addEventListener('input', (e) => {
-                state.bgColor = e.target.value;
-                document.getElementById('bgHexText').textContent = state.bgColor;
-                document.getElementById('paletteTitle').textContent = 'Custom Palette';
-                renderLivePreview();
-            });
+            // Color Pickers
+            const bindColor = (id, prop) => {
+                document.getElementById(id).addEventListener('input', (e) => {
+                    commitUndoCheckpoint();
+                    state[prop] = e.target.value;
+                    state.paletteId = 'custom';
+                    document.getElementById('paletteTitle').textContent = 'Custom Palette';
+                    syncColorPickersUI();
+                    renderLivePreview();
+                    scheduleVariantThumbs();
+                });
+            };
+            bindColor('bgColorPicker', 'bgColor');
+            bindColor('enColorPicker', 'enColor');
+            bindColor('arColorPicker', 'arColor');
 
-            document.getElementById('enColorPicker').addEventListener('input', (e) => {
-                state.enColor = e.target.value;
-                document.getElementById('enHexText').textContent = state.enColor;
-                document.getElementById('paletteTitle').textContent = 'Custom Palette';
-                renderLivePreview();
-            });
-
-            document.getElementById('arColorPicker').addEventListener('input', (e) => {
-                state.arColor = e.target.value;
-                document.getElementById('arHexText').textContent = state.arColor;
-                document.getElementById('paletteTitle').textContent = 'Custom Palette';
-                renderLivePreview();
-            });
-
-            // Backdrop style & pattern
+            // Style Selects
             document.getElementById('bgStyleSelect').addEventListener('change', (e) => {
+                commitUndoCheckpoint(true);
                 state.bgStyle = e.target.value;
+                togglePhotoUploadBox();
                 renderLivePreview();
             });
-
             document.getElementById('patternSelect').addEventListener('change', (e) => {
+                commitUndoCheckpoint(true);
                 state.pattern = e.target.value;
                 renderLivePreview();
             });
-
             document.getElementById('frameSelect').addEventListener('change', (e) => {
+                commitUndoCheckpoint(true);
                 state.frame = e.target.value;
                 renderLivePreview();
             });
-
             document.getElementById('arInkStyleSelect').addEventListener('change', (e) => {
+                commitUndoCheckpoint(true);
                 state.arInkStyle = e.target.value;
                 renderLivePreview();
             });
+            document.getElementById('flourishSelect').addEventListener('change', (e) => {
+                commitUndoCheckpoint(true);
+                state.flourish = e.target.value;
+                renderLivePreview();
+            });
 
-            // Export format & download type (Wallpaper vs Device Mockup)
+            // Custom Photo Upload (click + drag & drop)
+            const photoInput = document.getElementById('bgPhotoInput');
+            const photoBox = document.getElementById('photoUploadBox');
+            document.getElementById('choosePhotoBtn').addEventListener('click', () => photoInput.click());
+            photoInput.addEventListener('change', (e) => loadBgPhotoFile(e.target.files?.[0]));
+            document.getElementById('removePhotoBtn').addEventListener('click', () => {
+                window.__khattBgPhoto = null;
+                if (photoObjectUrl) { URL.revokeObjectURL(photoObjectUrl); photoObjectUrl = null; }
+                document.getElementById('photoStatus').textContent = 'No image selected';
+                document.getElementById('removePhotoBtn').style.display = 'none';
+                renderLivePreview();
+            });
+            ['dragenter', 'dragover'].forEach((evt) => photoBox.addEventListener(evt, (e) => {
+                e.preventDefault();
+                photoBox.classList.add('is-dragover');
+            }));
+            ['dragleave', 'drop'].forEach((evt) => photoBox.addEventListener(evt, (e) => {
+                e.preventDefault();
+                photoBox.classList.remove('is-dragover');
+                if (evt === 'drop') loadBgPhotoFile(e.dataTransfer?.files?.[0]);
+            }));
+
+            // Export Format, Mode & Devices
             document.getElementById('exportFormatSelect').addEventListener('change', (e) => {
                 state.exportFormat = e.target.value;
                 updateDownloadLabels();
             });
             document.getElementById('downloadSvgBtn').addEventListener('click', exportVectorSvg);
-
             document.querySelectorAll('#exportModeToggle .seg-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     state.exportMode = btn.dataset.mode === 'mockup' ? 'mockup' : 'wallpaper';
-                    document.querySelectorAll('#exportModeToggle .seg-btn').forEach((b) => {
-                        b.classList.toggle('active', b === btn);
-                    });
+                    document.querySelectorAll('#exportModeToggle .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
                     updateDownloadLabels();
                 });
             });
-
-            // Clock Toggle
-            document.getElementById('clockPreviewToggle').addEventListener('change', (e) => {
-                state.showClock = e.target.checked;
-                renderLivePreview();
-            });
-
-            // Device Cards
             document.querySelectorAll('#deviceGrid .choice-card').forEach((btn) => {
                 btn.addEventListener('click', () => applyDevice(btn.dataset.device));
             });
 
-            // Shuffle / Inspire Me
+            // Dock & Action Buttons
             document.getElementById('shuffleBtn').addEventListener('click', inspireMe);
-
-            // Share / Copy / Save
             document.getElementById('copyLinkBtn').addEventListener('click', copyShareLink);
             document.getElementById('copyImageBtn').addEventListener('click', copyWallpaperImage);
             document.getElementById('shareBtn').addEventListener('click', nativeShare);
             document.getElementById('saveDesignBtn').addEventListener('click', saveToGallery);
-            const saveDockBtn = document.getElementById('saveDockBtn');
-            if (saveDockBtn) saveDockBtn.addEventListener('click', saveToGallery);
+            document.getElementById('saveDockBtn').addEventListener('click', saveToGallery);
 
-            // Fullscreen Modal
-            const modal = document.getElementById('fullscreenModal');
-            const openModal = () => {
-                modal.classList.add('open');
-                renderFullscreenPreview();
-            };
-            const closeModal = () => modal.classList.remove('open');
-
-            document.getElementById('openModalTopBtn').addEventListener('click', openModal);
-            document.getElementById('openModalStageBtn').addEventListener('click', openModal);
-            const openModalDockBtn = document.getElementById('openModalDockBtn');
-            if (openModalDockBtn) openModalDockBtn.addEventListener('click', openModal);
-            document.getElementById('closeModalBtn').addEventListener('click', closeModal);
-            modal.addEventListener('click', (e) => {
-                if (e.target === modal || e.target.id === 'modalCanvasWrap') closeModal();
+            // Multi-Device ZIP Pack Exporter
+            document.getElementById('exportZipBtn').addEventListener('click', async (e) => {
+                const btn = e.currentTarget;
+                if (!window.KhattExporter?.exportAllDevicesZip) return;
+                const orig = btn.textContent;
+                btn.disabled = true;
+                const wasPlaying = motionPlaying;
+                if (wasPlaying) stopMotionLoop();
+                try {
+                    const info = await window.KhattExporter.exportAllDevicesZip(state.enText || 'khatt', (msg) => {
+                        btn.textContent = msg;
+                    });
+                    showToast(`Downloaded ${info.filename} (${info.count} wallpapers)`);
+                } catch (err) {
+                    console.error('ZIP pack error:', err);
+                    showToast('Could not generate ZIP pack');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = orig;
+                    renderLivePreview();
+                }
             });
 
-            // Keyboard shortcuts (skip while typing or holding modifiers except Undo/Redo)
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    closeModal();
-                    return;
+            // Loop Video (.webm) Exporter
+            document.getElementById('exportVideoBtn').addEventListener('click', async (e) => {
+                const btn = e.currentTarget;
+                if (!window.KhattExporter?.exportMotionVideo) return;
+                const orig = btn.textContent;
+                btn.disabled = true;
+                const wasPlaying = motionPlaying;
+                if (wasPlaying) stopMotionLoop();
+                try {
+                    const preset = state.motionPreset !== 'none' ? state.motionPreset : 'shimmer-foil';
+                    const info = await window.KhattExporter.exportMotionVideo(preset, state.motionDuration || 4, (msg) => {
+                        btn.textContent = msg;
+                    });
+                    showToast(`Exported ${info.filename}`);
+                } catch (err) {
+                    console.error('Video export error:', err);
+                    showToast(err.message || 'Video export unavailable in this browser');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = orig;
+                    renderLivePreview();
                 }
+            });
+
+            // Gallery Backup Export / Import & Reset Studio
+            document.getElementById('exportGalleryBtn').addEventListener('click', () => {
+                const list = loadGallery();
+                const payload = JSON.stringify({ app: 'khatt-studio', version: 4, designs: list, favorites: Array.from(favorites) }, null, 2);
+                downloadBlob(new Blob([payload], { type: 'application/json' }), 'khatt-studio-backup.json');
+                showToast(`Exported ${list.length} saved designs`);
+            });
+            const importInput = document.getElementById('importGalleryInput');
+            document.getElementById('importGalleryBtn').addEventListener('click', () => importInput.click());
+            importInput.addEventListener('change', async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                try {
+                    const data = JSON.parse(await file.text());
+                    if (Array.isArray(data.designs)) {
+                        const existing = loadGallery();
+                        const merged = [...data.designs, ...existing].slice(0, 18);
+                        persistGallery(merged);
+                    }
+                    if (Array.isArray(data.favorites)) {
+                        data.favorites.forEach((k) => favorites.add(k));
+                        persistFavorites();
+                    }
+                    refreshGallery();
+                    buildPackGrid();
+                    showToast('Imported backup designs & favorites');
+                } catch (err) {
+                    showToast('Invalid backup JSON file');
+                } finally {
+                    importInput.value = '';
+                }
+            });
+            document.getElementById('resetAllBtn').addEventListener('click', () => {
+                commitUndoCheckpoint(true);
+                stopMotionLoop();
+                Object.assign(state, DEFAULT_STATE, { crossingOverrides: {} });
+                applySnapshot(currentSnapshot(), { silentHistory: true });
+                lastKnownSnap = JSON.stringify(currentSnapshot());
+                showToast('Reset Studio to defaults (Ctrl+Z to undo)');
+            });
+
+            // Modals
+            const modal = document.getElementById('fullscreenModal');
+            const shortcutsModal = document.getElementById('shortcutsModal');
+            const openModal = () => { modal.classList.add('open'); renderFullscreenPreview(); };
+            const closeModals = () => {
+                modal.classList.remove('open');
+                shortcutsModal.classList.remove('open');
+            };
+            document.getElementById('openModalTopBtn').addEventListener('click', openModal);
+            document.getElementById('openModalDockBtn').addEventListener('click', openModal);
+            document.getElementById('closeModalBtn').addEventListener('click', closeModals);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal || e.target.id === 'modalCanvasWrap') closeModals();
+            });
+            document.getElementById('shortcutsBtn').addEventListener('click', () => shortcutsModal.classList.add('open'));
+            document.getElementById('closeShortcutsBtn').addEventListener('click', closeModals);
+            shortcutsModal.addEventListener('click', (e) => {
+                if (e.target === shortcutsModal) closeModals();
+            });
+
+            // Vector engine events
+            window.addEventListener('khatt-vector-ready', () => preloadCanvasFonts().then(renderLivePreview));
+            window.addEventListener('khatt-vector-error', () => { updateVectorStatus(); renderLivePreview(); });
+
+            // Keyboard Shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') { closeModals(); return; }
                 const inField = e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
                 if ((e.ctrlKey || e.metaKey) && !e.altKey && !inField) {
                     const k = e.key.toLowerCase();
-                    if (k === 'z' && e.shiftKey) {
-                        e.preventDefault();
-                        redo();
-                        return;
-                    }
-                    if (k === 'z') {
-                        e.preventDefault();
-                        undo();
-                        return;
-                    }
-                    if (k === 'y') {
-                        e.preventDefault();
-                        redo();
-                        return;
-                    }
+                    if (k === 'z' && e.shiftKey) { e.preventDefault(); redo(); return; }
+                    if (k === 'z') { e.preventDefault(); undo(); return; }
+                    if (k === 'y') { e.preventDefault(); redo(); return; }
                 }
-                if (e.ctrlKey || e.metaKey || e.altKey) return;
-                if (inField) return;
+                if (e.ctrlKey || e.metaKey || e.altKey || inField) return;
                 const k = e.key.toLowerCase();
-                if (k === 'f') openModal();
+                if (k === '1') switchInspectorTab('text');
+                else if (k === '2') switchInspectorTab('weave');
+                else if (k === '3') switchInspectorTab('style');
+                else if (k === '4') switchInspectorTab('export');
+                else if (e.key === ' ') { e.preventDefault(); toggleMotionLoop(); }
+                else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    commitUndoCheckpoint();
+                    const step = e.shiftKey ? 5 : 1;
+                    if (e.key === 'ArrowLeft') state.arOffsetX = Math.max(-20, (state.arOffsetX || 0) - step);
+                    if (e.key === 'ArrowRight') state.arOffsetX = Math.min(20, (state.arOffsetX || 0) + step);
+                    if (e.key === 'ArrowUp') state.offsetY = Math.max(-25, (state.offsetY || 0) - step);
+                    if (e.key === 'ArrowDown') state.offsetY = Math.min(25, (state.offsetY || 0) + step);
+                    syncSlider('arOffsetXSlider', 'arOffsetXVal', state.arOffsetX, '%', true);
+                    syncSlider('offsetSlider', 'offsetVal', state.offsetY, '%', true);
+                    renderLivePreview();
+                }
+                else if (k === 'f') openModal();
                 else if (k === 'd') exportWallpaper();
                 else if (k === 's') inspireMe();
                 else if (k === 'c') copyShareLink();
+                else if (k === 'x') toggleEditCrossings();
+                else if (k === 'g') toggleSafeGuides();
+                else if (k === 't') {
+                    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+                    applyTheme(cur === 'dark' ? 'light' : 'dark');
+                } else if (e.key === '?') shortcutsModal.classList.toggle('open');
             });
 
             // Download Buttons + Tide Animated Download Card
@@ -1667,59 +2336,44 @@
                     fileSize: 'HD',
                     durationMs: 1400,
                     holdMs: 2000,
-                    theme: 'light',
+                    theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
                     onDownload: exportWallpaper,
                 });
             }
 
-            // Resize & Font Load Re-renders
+            wireCanvasDrag();
+
             syncTopbarHeight();
             window.addEventListener('resize', () => {
                 syncTopbarHeight();
                 renderLivePreview();
             });
-
-            // Live clock keeps the preview honest (re-render every 30s)
             window.__khattClockTimer = setInterval(() => {
                 if (state.showClock) renderLivePreview();
             }, 30000);
 
-            // Immediate Initial Render (shared link > saved draft > default)
+            // Initial Restore (hash > draft > defaults)
             refreshGallery();
             const restored = restoreFromHash() || restoreDraft();
             if (!restored) {
                 updateValidationUI();
-                applyDevice('phone');
-                renderLivePreview();
+                applyDevice('phone', true);
+                renderLivePreviewNow();
             }
+            lastKnownSnap = JSON.stringify(currentSnapshot());
 
             if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(() => {
                     renderLivePreview();
+                    scheduleVariantThumbs();
                 });
             }
-
-            preloadCanvasFonts().then(() => {
-                renderLivePreview();
-            });
-
-            // First-visit welcome
-            try {
-                if (!localStorage.getItem('khatt-seen-v2')) {
-                    setTimeout(() => showToast('Welcome! Type your name ✨ or tap Inspire Me'), 900);
-                    localStorage.setItem('khatt-seen-v2', '1');
-                }
-            } catch (e) {
-                /* ignore */
-            }
+            preloadCanvasFonts().then(() => renderLivePreview());
         } catch (err) {
             console.error('Initialization error:', err);
         }
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
 })();

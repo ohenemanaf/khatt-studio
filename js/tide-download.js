@@ -364,6 +364,11 @@
 
         return {
             press,
+            setTheme(theme) {
+                const isDark = theme === 'dark';
+                container.classList.toggle('td-dark', isDark);
+                container.classList.toggle('td-light', !isDark);
+            },
             updateMeta(meta) {
                 if (meta.fileName) {
                     fileName = meta.fileName;

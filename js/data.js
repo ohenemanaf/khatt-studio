@@ -7,23 +7,100 @@ const DEVICES = {
     tablet: { id: 'tablet', label: 'iPad / Tablet', width: 2048, height: 2732, bezelRadius: '26px', screenRadius: '18px', notch: false },
     desktop: { id: 'desktop', label: 'Desktop 4K', width: 3840, height: 2160, bezelRadius: '16px', screenRadius: '10px', notch: false },
     square: { id: 'square', label: 'Square', width: 2048, height: 2048, bezelRadius: '22px', screenRadius: '14px', notch: false },
+    story: { id: 'story', label: 'Story / Reel', width: 1080, height: 1920, bezelRadius: '38px', screenRadius: '28px', notch: false },
+    poster: { id: 'poster', label: 'A4 Print Poster', width: 2480, height: 3508, bezelRadius: '14px', screenRadius: '8px', notch: false },
 };
 
-// 2. All 9 Curated Reference Palettes
+// 2. Curated Palettes (18 palettes across Editorial, Luxury, Nature & Manuscript)
 const PALETTES = [
-    { id: 'blush-noor', name: 'Blush Noor', bg: '#F7E8DE', en: '#F5C76B', ar: '#9E1919', pattern: false },
-    { id: 'mint-taqwa', name: 'Mint Taqwa', bg: '#C4DFCE', en: '#111111', ar: '#149E72', pattern: false },
-    { id: 'sage-olive', name: 'Sage Olive', bg: '#879B77', en: '#F4F1DE', ar: '#3B4823', pattern: false },
-    { id: 'desert-sand', name: 'Desert Sand', bg: '#B5A88F', en: '#121212', ar: '#FFFFFF', pattern: false },
-    { id: 'sky-blue', name: 'Sky Blue', bg: '#B8D4E3', en: '#111111', ar: '#FFFFFF', pattern: false },
-    { id: 'classic-pearl', name: 'Classic Pearl', bg: '#F7F7F7', en: '#467198', ar: '#B6C9DF', pattern: true },
-    { id: 'soft-alabaster', name: 'Soft Alabaster', bg: '#EBE6DD', en: '#7D7463', ar: '#493E34', pattern: false },
-    { id: 'pure-white', name: 'Pure White', bg: '#FFFFFF', en: '#E87386', ar: '#1B499B', pattern: false },
-    { id: 'midnight-obsidian', name: 'Midnight Obsidian', bg: '#11141C', en: '#3A4254', ar: '#E6B856', pattern: true },
-    { id: 'royal-thuluth', name: 'Royal Thuluth', bg: '#141D47', en: '#2E407A', ar: '#FFFFFF', pattern: false },
-    { id: 'gilded-parchment', name: 'Gilded Parchment', bg: '#EDE3CF', en: '#C6B494', ar: '#8A5E14', pattern: false },
-    { id: 'manuscript-ink', name: 'Manuscript Ink', bg: '#E7D6B5', en: '#B39C76', ar: '#141414', pattern: false },
+    { id: 'blush-noor', name: 'Blush Noor', group: 'editorial', bg: '#F7E8DE', en: '#F5C76B', ar: '#9E1919', pattern: false },
+    { id: 'mint-taqwa', name: 'Mint Taqwa', group: 'nature', bg: '#C4DFCE', en: '#111111', ar: '#149E72', pattern: false },
+    { id: 'sage-olive', name: 'Sage Olive', group: 'nature', bg: '#879B77', en: '#F4F1DE', ar: '#3B4823', pattern: false },
+    { id: 'desert-sand', name: 'Desert Sand', group: 'nature', bg: '#B5A88F', en: '#121212', ar: '#FFFFFF', pattern: false },
+    { id: 'sky-blue', name: 'Sky Blue', group: 'editorial', bg: '#B8D4E3', en: '#111111', ar: '#FFFFFF', pattern: false },
+    { id: 'classic-pearl', name: 'Classic Pearl', group: 'editorial', bg: '#F7F7F7', en: '#467198', ar: '#B6C9DF', pattern: true },
+    { id: 'soft-alabaster', name: 'Soft Alabaster', group: 'editorial', bg: '#EBE6DD', en: '#7D7463', ar: '#493E34', pattern: false },
+    { id: 'pure-white', name: 'Pure White', group: 'editorial', bg: '#FFFFFF', en: '#E87386', ar: '#1B499B', pattern: false },
+    { id: 'midnight-obsidian', name: 'Midnight Obsidian', group: 'luxury', bg: '#11141C', en: '#3A4254', ar: '#E6B856', pattern: true },
+    { id: 'royal-thuluth', name: 'Royal Thuluth', group: 'luxury', bg: '#141D47', en: '#2E407A', ar: '#FFFFFF', pattern: false },
+    { id: 'gilded-parchment', name: 'Gilded Parchment', group: 'manuscript', bg: '#EDE3CF', en: '#C6B494', ar: '#8A5E14', pattern: false },
+    { id: 'manuscript-ink', name: 'Manuscript Ink', group: 'manuscript', bg: '#E7D6B5', en: '#B39C76', ar: '#141414', pattern: false },
+    { id: 'emerald-masjid', name: 'Emerald Masjid', group: 'luxury', bg: '#0D2622', en: '#26534A', ar: '#E9C46A', pattern: true },
+    { id: 'lapis-gold', name: 'Lapis Gold', group: 'luxury', bg: '#102042', en: '#314D87', ar: '#F0C76E', pattern: true },
+    { id: 'obsidian-silver', name: 'Obsidian Silver', group: 'luxury', bg: '#0E1015', en: '#353B48', ar: '#E5E9F0', pattern: false },
+    { id: 'rose-quartz', name: 'Rose Quartz', group: 'editorial', bg: '#F4E4E7', en: '#C98A99', ar: '#6B2138', pattern: false },
+    { id: 'terracotta-clay', name: 'Terracotta Clay', group: 'nature', bg: '#E9D5C3', en: '#B57B5E', ar: '#5E2C1B', pattern: false },
+    { id: 'matcha-cream', name: 'Matcha Cream', group: 'nature', bg: '#ECEFE4', en: '#8CA07A', ar: '#283A22', pattern: false },
 ];
+
+// Shared Arabic Tashkeel (Diacritic) Quick-Insert Marks
+const TASHKEEL_MARKS = [
+    { char: '\u064E', name: 'Fatha' },
+    { char: '\u0650', name: 'Kasra' },
+    { char: '\u064F', name: 'Damma' },
+    { char: '\u064B', name: 'Tanwin Fath' },
+    { char: '\u064D', name: 'Tanwin Kasr' },
+    { char: '\u064C', name: 'Tanwin Damm' },
+    { char: '\u0651', name: 'Shadda' },
+    { char: '\u0652', name: 'Sukun' },
+    { char: '\u0670', name: 'Alif Khanjariyya' },
+];
+
+// Shared metallic & jewel ink gradient definitions (used by both engine.js and vector-engine.js)
+const INK_STYLES = Object.freeze({
+    flat: null,
+    'gold-leaf': [
+        [0, '#F5DF89'],
+        [0.28, '#C8922A'],
+        [0.52, '#7B520E'],
+        [0.76, '#E4BE55'],
+        [1, '#986917'],
+    ],
+    'burnished-bronze': [
+        [0, '#E9C096'],
+        [0.32, '#9D5724'],
+        [0.55, '#54280B'],
+        [0.8, '#C88047'],
+        [1, '#7D4116'],
+    ],
+    'rose-gold': [
+        [0, '#F7D2C8'],
+        [0.3, '#D58C7D'],
+        [0.56, '#8D4942'],
+        [0.8, '#ECC0B4'],
+        [1, '#A65B52'],
+    ],
+    'silver-foil': [
+        [0, '#F8FAFC'],
+        [0.28, '#CBD5E1'],
+        [0.52, '#64748B'],
+        [0.76, '#E2E8F0'],
+        [1, '#94A3B8'],
+    ],
+    'emerald-jade': [
+        [0, '#A7F3D0'],
+        [0.28, '#10B981'],
+        [0.52, '#065F46'],
+        [0.76, '#6EE7B7'],
+        [1, '#047857'],
+    ],
+    'cobalt-lapis': [
+        [0, '#BFDBFE'],
+        [0.28, '#3B82F6'],
+        [0.52, '#1E3A8A'],
+        [0.76, '#93C5FD'],
+        [1, '#1D4ED8'],
+    ],
+});
+window.INK_STYLES = INK_STYLES;
+
+// Shared crossing parity helper (handles flipAll + individual crossingOverrides)
+function isCrossingFront(index, flipOffset = 0, overrides = null) {
+    const baseFront = (index + (flipOffset || 0)) % 2 === 0;
+    return overrides && overrides[String(index)] ? !baseFront : baseFront;
+}
+window.isCrossingFront = isCrossingFront;
+window.__khattBgPhoto = null;
 
 // 3. Dictionary of 140+ Authentic Arabic/Islamic Names & Words
 const ARABIC_DICT = {
@@ -335,6 +412,12 @@ const VERSES = [
     { ar: 'وَاللَّهُ خَيْرُ الرَّازِقِينَ', ref: 'Quran 62:11', en: 'God is the best of providers' },
     { ar: 'إِنَّ اللَّهَ مَعَ الصَّابِرِينَ', ref: 'Quran 2:153', en: 'God is with those who persevere' },
     { ar: 'وَرَحْمَتِي وَسِعَتْ كُلَّ شَيْءٍ', ref: 'Quran 7:156', en: 'My mercy encompasses all things' },
+    { ar: 'فَاذْكُرُونِي أَذْكُرْكُمْ', ref: 'Quran 2:152', en: 'Remember Me; I will remember you' },
+    { ar: 'وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰ', ref: 'Quran 93:5', en: 'Your Lord will give you, and you will be pleased' },
+    { ar: 'حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ', ref: 'Quran 9:129', en: 'Sufficient for me is God; there is no deity except Him' },
+    { ar: 'وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ', ref: 'Quran 65:3', en: 'Whoever relies upon God — He is sufficient for him' },
+    { ar: 'رَبِّ اشْرَحْ لِي صَدْرِي', ref: 'Quran 20:25', en: 'My Lord, expand for me my breast' },
+    { ar: 'إِنَّ رَبِّي قَرِيبٌ مُّجِيبٌ', ref: 'Quran 11:61', en: 'Indeed, my Lord is near and responsive' },
 ];
 
 // Everyday Arabic phrases
@@ -351,6 +434,12 @@ const PHRASES = [
     { ar: 'السلام عليكم', en: 'As-Salamu Alaykum', meaning: 'Peace be upon you' },
     { ar: 'يا رب', en: 'Ya Rabb', meaning: 'O Lord' },
     { ar: 'تبارك الله', en: 'Tabarak Allah', meaning: 'Blessed is God' },
+    { ar: 'رمضان كريم', en: 'Ramadan Kareem', meaning: 'Have a generous Ramadan' },
+    { ar: 'عيد مبارك', en: 'Eid Mubarak', meaning: 'Blessed Festival' },
+    { ar: 'توكلت على الله', en: 'Tawakkaltu Ala Allah', meaning: 'I place my trust in God' },
+    { ar: 'لا حول ولا قوة إلا بالله', en: 'Hawqala', meaning: 'There is no power except with God' },
+    { ar: 'اللهم بارك', en: 'Allahumma Barik', meaning: 'O God, bless this' },
+    { ar: 'صباح الخير', en: 'Sabah Al-Khayr', meaning: 'Good morning / Peace of dawn' },
 ];
 
 // 4. Application State & Font Metadata Registry
@@ -363,34 +452,63 @@ const DEFAULT_STATE = Object.freeze({
     packKey: 'quick:NOOR',
     packMeta: null,
     weave: 'through-weave',
+    layoutMode: 'interlocked',
+    flourish: 'none',
+    eyebrowText: '',
     kashida: 65,
     arFont: 'Amiri',
     enFont: 'Montserrat',
     scale: 100,
     enSizeScale: 100,
     arSizeScale: 100,
+    enOpacity: 100,
+    arGlow: 0,
     offsetY: -2,
     arOffsetX: 0,
     arAngle: 0,
     enTracking: 0,
+    enStyle: 'solid',
+    enCase: 'as-typed',
     weaveFlip: false,
+    crossingOverrides: {},
+    weaveShadow: 35,
     paletteId: 'blush-noor',
     bgColor: '#F7E8DE',
     enColor: '#F5C76B',
     arColor: '#9E1919',
     bgStyle: 'solid',
+    grain: 12,
     pattern: 'none',
+    patternOpacity: 45,
+    patternScale: 100,
+    photoBlur: 6,
+    photoDim: 35,
     frame: 'none',
     arInkStyle: 'flat',
     showSubtitle: false,
     subtitleText: '',
     subtitleCustom: false,
     showClock: true,
+    clockStyle: 'modern',
+    showSafeZones: false,
+    editCrossings: false,
+    motionPreset: 'none',
+    motionDuration: 4,
+    svgMode: 'lettering',
     exportFormat: 'png',
     exportMode: 'wallpaper',
 });
 
-const state = { ...DEFAULT_STATE };
+const MOTION_PRESETS = Object.freeze([
+    { id: 'none', label: 'Static', desc: 'Crisp still composition' },
+    { id: 'ink-reveal', label: 'Qalam Ink', desc: 'English fades in, Arabic sweeps RTL' },
+    { id: 'weave-breath', label: 'Breath', desc: 'Gentle counter-phase float & glow' },
+    { id: 'shimmer-foil', label: 'Foil Glint', desc: 'Diagonal light sweep across strokes' },
+    { id: 'kinetic-rise', label: 'Rise', desc: 'Staggered editorial entrance' },
+]);
+window.MOTION_PRESETS = MOTION_PRESETS;
+
+const state = { ...DEFAULT_STATE, crossingOverrides: {} };
 
 const FONT_META = Object.freeze({
     // English families
