@@ -3,8 +3,12 @@ import * as hb from '../vendor/harfbuzzjs/dist/index.mjs';
 const FONT_FILES = {
     Montserrat: { url: '../fonts/Montserrat-VF.ttf', weight: 800, variable: true, script: 'Latn' },
     'Bebas Neue': { url: '../fonts/BebasNeue-Regular.ttf', weight: 400, variable: false, script: 'Latn' },
-    Amiri: { url: '../fonts/Amiri-Bold.ttf', weight: 700, variable: false, script: 'Arab' },
     'Playfair Display': { url: '../fonts/PlayfairDisplay-VF.ttf', weight: 900, variable: true, script: 'Latn' },
+    Amiri: { url: '../fonts/Amiri-Bold.ttf', weight: 700, variable: false, script: 'Arab' },
+    'Reem Kufi': { url: '../fonts/ReemKufi-VF.ttf', weight: 700, variable: true, script: 'Arab' },
+    'Aref Ruqaa': { url: '../fonts/ArefRuqaa-Bold.ttf', weight: 700, variable: false, script: 'Arab' },
+    Gulzar: { url: '../fonts/Gulzar-Regular.ttf', weight: 400, variable: false, script: 'Arab' },
+    'Scheherazade New': { url: '../fonts/ScheherazadeNew-Bold.ttf', weight: 700, variable: false, script: 'Arab' },
 };
 
 const loadedFonts = new Map();
@@ -1030,13 +1034,95 @@ function renderWeave(ctx, options) {
     return true;
 }
 
+function generateSimpleSvg(options, includeExtras = false) {
+    const {
+        W, H, cx, cy, arCx = cx, arCy, enSize, arSize, arLines, arLineHeight,
+        letterBoxes, enFont, arFont, enColor, arColor, maxArW,
+        arAngleDeg = 0, arInkStyle = 'flat', enStyle = 'solid',
+        enOpacity = 100, weaveMode = 'arabic-front', bgColor = '#FFFFFF',
+        svgBackdropMarkup = '', svgFrameMarkup = '', svgSubtitleMarkup = '',
+    } = options;
+    const arReady = arLines.length && loadedFonts.has(arFont);
+    const enReady = letterBoxes.some((b) => !b.isSpace) && loadedFonts.has(enFont);
+    if (!arReady && !enReady) return null;
+
+    let arabicBody = '';
+    let arabicMarks = '';
+    let inkGradDef = '';
+    let arFill = arColor;
+
+    if (arReady) {
+        const arRecord = loadedFonts.get(arFont);
+        const arRuns = arLines.map((line) => shapeText(arFont, line, 'rtl'));
+        const arScale = arSize / arRecord.upem;
+        const lineBounds = arRuns.map(glyphRunBounds);
+        const firstY = arRuns.length > 1 ? arCy - ((arRuns.length - 1) * arLineHeight) / 2 : arCy;
+        const layouts = arRuns.map((run, idx) => {
+            const natW = run.width * arScale;
+            const xScale = natW > maxArW ? (maxArW / Math.max(1, run.width)) : arScale;
+            const w = run.width * xScale;
+            const baseline = firstY + idx * arLineHeight + lineBounds[idx].centerY * arScale;
+            return { run, x: arCx - w / 2, baseline, xScale, yScale: arScale, width: w };
+        });
+        const minX = Math.min(...layouts.map((l) => l.x));
+        const maxX = Math.max(...layouts.map((l) => l.x + l.width));
+        const minY = Math.min(...layouts.map((l) => l.baseline - arRecord.extents.ascender * l.yScale));
+        const maxY = Math.max(...layouts.map((l) => l.baseline - arRecord.extents.descender * l.yScale));
+        if (window.INK_STYLES?.[arInkStyle]) {
+            arFill = 'url(#arabic-ink-grad)';
+            inkGradDef = buildInkSvgGradientDef(arInkStyle, minX, minY, maxX, maxY);
+        }
+        const wrapRot = (inner) => (arAngleDeg ? `<g transform="rotate(${arAngleDeg.toFixed(2)} ${arCx.toFixed(1)} ${arCy.toFixed(1)})">${inner}</g>` : inner);
+        arabicBody = wrapRot(layouts.map((l) => svgGlyphGroup(l.run, l.x, l.baseline, l.xScale, l.yScale, 'body', null)).join(''));
+        arabicMarks = wrapRot(layouts.map((l) => svgGlyphGroup(l.run, l.x, l.baseline, l.xScale, l.yScale, 'marks', null)).join(''));
+    }
+
+    let englishPaths = '';
+    if (enReady) {
+        const enRecord = loadedFonts.get(enFont);
+        const enScale = enSize / enRecord.upem;
+        const letters = letterBoxes.filter((b) => !b.isSpace).map((box) => ({ box, run: shapeText(enFont, box.char, 'ltr') }));
+        const eBounds = combineBounds(letters.map(({ run }) => glyphRunBounds(run)));
+        const enCenterY = Number.isFinite(eBounds.minY + eBounds.maxY)
+            ? (eBounds.minY + eBounds.maxY) / 2
+            : (enRecord.extents.ascender + enRecord.extents.descender) / 2;
+        englishPaths = letters.map(({ box, run }, idx) => {
+            const x = box.centerX - (run.width * enScale) / 2;
+            const baseline = (typeof box.centerY === 'number' ? box.centerY : cy) + enCenterY * enScale;
+            return svgGlyphGroup(run, x, baseline, enScale, enScale, 'body', `english-letter-${idx}`);
+        }).join('');
+    }
+
+    const enAlpha = Math.max(0.15, Math.min(1, enOpacity / 100));
+    const opacityAttr = enAlpha < 0.999 ? ` opacity="${enAlpha.toFixed(2)}"` : '';
+    const enOutlineW = Math.max(1.5, enSize * 0.048);
+    const englishAttrs = enStyle === 'outline'
+        ? `fill="none" stroke="${enColor}" stroke-width="${enOutlineW.toFixed(2)}" stroke-linejoin="round"${opacityAttr}`
+        : `fill="${enColor}"${opacityAttr}`;
+    const haloMarkup = weaveMode === 'knockout' && arabicBody
+        ? `<g id="arabic-knockout-halo" fill="none" stroke="${bgColor}" stroke-width="${Math.max(4, arSize * 0.08).toFixed(1)}" stroke-linejoin="round">${arabicBody}</g>`
+        : '';
+
+    const backdrop = includeExtras && svgBackdropMarkup ? `${svgBackdropMarkup}\n` : '';
+    const frame = includeExtras && svgFrameMarkup ? `${svgFrameMarkup}\n` : '';
+    const subtitle = includeExtras && svgSubtitleMarkup ? `${svgSubtitleMarkup}\n` : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Khatt Studio vector lettering">
+<defs>${inkGradDef}</defs>
+${backdrop}${frame}${englishPaths ? `<g id="english-letterforms" ${englishAttrs}>${englishPaths}</g>` : ''}
+${haloMarkup}${arabicBody ? `<g id="arabic-strokes" fill="${arFill}">${arabicBody}</g>` : ''}
+${arabicMarks ? `<g id="arabic-dots-and-marks" fill="${arFill}">${arabicMarks}</g>` : ''}
+${subtitle}</svg>`;
+}
+
 const engine = {
     ready: true,
     hasFont: (family) => loadedFonts.has(family),
     supportsPair: (arabicFamily, englishFamily) => Boolean(FONT_FILES[arabicFamily] && FONT_FILES[englishFamily]),
+    supportsArabic: (arabicFamily) => Boolean(FONT_FILES[arabicFamily]),
     hasFailedFont: (family) => failedFonts.has(family),
     loadPair,
     renderWeave,
+    generateSimpleSvg,
     getLatestSvg: (mode = 'lettering') => (mode === 'full' ? (latestFullSvgMarkup || latestSvgMarkup) : latestSvgMarkup),
     getLastCrossings: () => latestCrossings,
     getLastRenderStatus: () => ({ mode: lastRenderMode, error: lastRenderError }),

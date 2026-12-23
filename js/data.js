@@ -508,6 +508,83 @@ const MOTION_PRESETS = Object.freeze([
 ]);
 window.MOTION_PRESETS = MOTION_PRESETS;
 
+// 8 Curated "Start from a Masterpiece" Studio Templates
+const STUDIO_TEMPLATES = Object.freeze([
+    {
+        id: 'emerald-seal', name: 'Emerald Seal', tag: 'Emblem · Gold',
+        en: 'NOOR', ar: 'نور', device: 'phone', layoutMode: 'emblem', weave: 'through-weave',
+        paletteId: 'emerald-masjid', bgStyle: 'velvet', pattern: 'zellige', patternOpacity: 50,
+        frame: 'none', flourish: 'shamsa-halo', arInkStyle: 'gold-leaf',
+        arFont: 'Amiri', enFont: 'Montserrat', enStyle: 'solid', enOpacity: 90, arGlow: 20,
+        weaveShadow: 48, grain: 14, kashida: 45, arAngle: 0, eyebrowText: '',
+        showSubtitle: false, subtitleText: '', motionPreset: 'weave-breath',
+    },
+    {
+        id: 'midnight-lapis', name: 'Midnight Lapis', tag: 'Glow · Kufi',
+        en: 'TAQWA', ar: 'تقوى', device: 'phone', layoutMode: 'interlocked', weave: 'through-weave',
+        paletteId: 'lapis-gold', bgStyle: 'aurora', pattern: 'stars', patternOpacity: 55,
+        frame: 'none', flourish: 'crescent-star', arInkStyle: 'gold-leaf',
+        arFont: 'Reem Kufi', enFont: 'Montserrat', enStyle: 'solid', enOpacity: 85, arGlow: 42,
+        weaveShadow: 45, grain: 10, kashida: 35, arAngle: 0, eyebrowText: '',
+        showSubtitle: false, subtitleText: '', motionPreset: 'shimmer-foil',
+    },
+    {
+        id: 'editorial-hollow', name: 'Editorial Hollow', tag: 'Story · Ruqaa',
+        en: 'SABR', ar: 'صبر', device: 'story', layoutMode: 'interlocked', weave: 'alternating',
+        paletteId: 'obsidian-silver', bgStyle: 'velvet', pattern: 'none', patternOpacity: 40,
+        frame: 'hairline', flourish: 'none', arInkStyle: 'silver-foil',
+        arFont: 'Aref Ruqaa', enFont: 'Bebas Neue', enStyle: 'outline', enOpacity: 85, arGlow: 18,
+        weaveShadow: 40, grain: 18, kashida: 40, arAngle: -4, eyebrowText: 'PATIENCE & GRACE',
+        showSubtitle: false, subtitleText: '', motionPreset: 'ink-reveal',
+    },
+    {
+        id: 'illuminated-verse', name: 'Illuminated Verse', tag: 'A4 Poster',
+        en: '', ar: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا', device: 'poster', layoutMode: 'stacked', weave: 'arabic-front',
+        paletteId: 'gilded-parchment', bgStyle: 'parchment', pattern: 'none', patternOpacity: 35,
+        frame: 'manuscript', flourish: 'diamond-rule', arInkStyle: 'burnished-bronze',
+        arFont: 'Amiri', enFont: 'Playfair Display', enStyle: 'solid', enOpacity: 100, arGlow: 0,
+        weaveShadow: 0, grain: 22, kashida: 0, arAngle: 0, eyebrowText: 'SURAH ASH-SHARH',
+        showSubtitle: true, subtitleText: 'Indeed, with hardship comes ease — Quran 94:5', motionPreset: 'none',
+    },
+    {
+        id: 'royal-vertical', name: 'Royal Vertical', tag: 'Vertical Spine',
+        en: 'IMAN', ar: 'إيمان', device: 'phone', layoutMode: 'vertical', weave: 'through-weave',
+        paletteId: 'royal-thuluth', bgStyle: 'velvet', pattern: 'girih', patternOpacity: 45,
+        frame: 'corners', flourish: 'brackets', arInkStyle: 'silver-foil',
+        arFont: 'Amiri', enFont: 'Bebas Neue', enStyle: 'solid', enOpacity: 88, arGlow: 20,
+        weaveShadow: 55, grain: 12, kashida: 55, arAngle: 0, eyebrowText: '',
+        showSubtitle: false, subtitleText: '', motionPreset: 'weave-breath',
+    },
+    {
+        id: 'rose-wedding', name: 'Rose Gold Seal', tag: 'Wedding · Ruqaa',
+        en: 'HIDAYAH', ar: 'هداية', device: 'square', layoutMode: 'emblem', weave: 'through-weave',
+        paletteId: 'rose-quartz', bgStyle: 'radial', pattern: 'none', patternOpacity: 35,
+        frame: 'hairline', flourish: 'diamond-rule', arInkStyle: 'rose-gold',
+        arFont: 'Aref Ruqaa', enFont: 'Playfair Display', enStyle: 'solid', enOpacity: 92, arGlow: 0,
+        weaveShadow: 30, grain: 12, kashida: 30, arAngle: 0, eyebrowText: 'BARAKALLAHU LAKUMA',
+        showSubtitle: true, subtitleText: 'Divine Guidance', motionPreset: 'shimmer-foil',
+    },
+    {
+        id: 'ramadan-arch', name: 'Ramadan Arch', tag: 'Mihrab · Kufi',
+        en: 'RAMADAN', ar: 'رمضان كريم', device: 'phone', layoutMode: 'stacked', weave: 'arabic-front',
+        paletteId: 'midnight-obsidian', bgStyle: 'aurora', pattern: 'arabesque', patternOpacity: 45,
+        frame: 'double-arch', flourish: 'crescent-star', arInkStyle: 'gold-leaf',
+        arFont: 'Reem Kufi', enFont: 'Montserrat', enStyle: 'solid', enOpacity: 90, arGlow: 30,
+        weaveShadow: 30, grain: 10, kashida: 0, arAngle: 0, eyebrowText: '1447 AH',
+        showSubtitle: true, subtitleText: 'Have a generous Ramadan', motionPreset: 'kinetic-rise',
+    },
+    {
+        id: 'matcha-minimal', name: 'Matcha Minimal', tag: 'Editorial · Calm',
+        en: 'SALAM', ar: 'سلام', device: 'desktop', layoutMode: 'interlocked', weave: 'through-weave',
+        paletteId: 'matcha-cream', bgStyle: 'solid', pattern: 'none', patternOpacity: 35,
+        frame: 'corners', flourish: 'none', arInkStyle: 'emerald-jade',
+        arFont: 'Reem Kufi', enFont: 'Montserrat', enStyle: 'solid', enOpacity: 55, arGlow: 0,
+        weaveShadow: 28, grain: 16, kashida: 50, arAngle: 0, eyebrowText: '',
+        showSubtitle: false, subtitleText: '', motionPreset: 'none',
+    },
+]);
+window.STUDIO_TEMPLATES = STUDIO_TEMPLATES;
+
 const state = { ...DEFAULT_STATE, crossingOverrides: {} };
 
 const FONT_META = Object.freeze({
@@ -517,8 +594,10 @@ const FONT_META = Object.freeze({
     Poppins: { role: 'en', weight: '800', tracking: 0.015, fallback: 'sans-serif', singleWeight: false },
     'Plus Jakarta Sans': { role: 'en', weight: '800', tracking: 0.015, fallback: 'sans-serif', singleWeight: false },
     'Playfair Display': { role: 'en', weight: '900', tracking: 0.015, fallback: 'serif', singleWeight: false },
-    // Arabic families
+    // Arabic families (all 5 main styles bundled locally as vector TTFs)
     Amiri: { role: 'ar', weight: '700', tracking: 0, fallback: '"Amiri", serif', singleWeight: false },
+    'Reem Kufi': { role: 'ar', weight: '700', tracking: 0, fallback: '"Amiri", serif', singleWeight: false },
+    'Aref Ruqaa': { role: 'ar', weight: '700', tracking: 0, fallback: '"Amiri", serif', singleWeight: false },
     'Scheherazade New': { role: 'ar', weight: '700', tracking: 0, fallback: '"Amiri", serif', singleWeight: false },
     'Markazi Text': { role: 'ar', weight: '700', tracking: 0, fallback: '"Amiri", serif', singleWeight: false },
     Gulzar: { role: 'ar', weight: '400', tracking: 0, fallback: '"Amiri", serif', singleWeight: true },

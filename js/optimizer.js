@@ -74,7 +74,7 @@
                 id: 'interlaced',
                 label: 'Interlaced',
                 weave: 'through-weave',
-                arFont: pick(['Amiri', 'Scheherazade New', 'Markazi Text']),
+                arFont: pick(['Amiri', 'Reem Kufi', 'Scheherazade New', 'Aref Ruqaa']),
                 enFont: pick(['Montserrat', 'Bebas Neue']),
                 enStyle: 'solid',
                 weaveShadow: randInt(30, 55),

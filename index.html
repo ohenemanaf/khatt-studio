@@ -13,17 +13,22 @@
     <meta property="og:description"
         content="Type a name → get a stunning bilingual Arabic–English calligraphy wallpaper. 99 Names of Allah, Quranic verses & phrases. Free 4K export." />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ohenemanaf.github.io/khatt-studio/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Khatt Studio — Arabic Calligraphy Name Wallpaper Maker" />
     <meta name="twitter:description"
         content="Type a name → get a stunning bilingual Arabic–English calligraphy wallpaper. Free 4K export." />
-    <meta name="theme-color" content="#f3f4f6" />
-    <link rel="icon"
-        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='30' fill='white' text-anchor='middle'%3E%D8%AE%3C/text%3E%3C/svg%3E" />
+    <meta name="twitter:image" content="https://ohenemanaf.github.io/khatt-studio/og-image.png" />
+    <meta name="theme-color" content="#0b0e14" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-        href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Bebas+Neue&family=Gulzar&family=Markazi+Text:wght@600;700&family=Montserrat:wght@700;800;900&family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@700;800&family=Scheherazade+New:wght@700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Aref+Ruqaa:wght@700&family=Bebas+Neue&family=Gulzar&family=Markazi+Text:wght@600;700&family=Montserrat:wght@700;800;900&family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@700;800&family=Reem+Kufi:wght@700&family=Scheherazade+New:wght@700&display=swap"
         rel="stylesheet" />
     <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -221,6 +226,17 @@
 
             <!-- TAB 1: TEXT & LIBRARY -->
             <div class="inspector-pane active" data-pane="text" role="tabpanel">
+                <section class="section-card templates-card" id="templatesCard">
+                    <div class="section-header">
+                        <span class="section-title">Masterpiece Templates</span>
+                        <label class="checkbox-mini" for="templateKeepTextToggle" title="Apply template style without replacing your current name">
+                            <input type="checkbox" id="templateKeepTextToggle" />
+                            <span>Keep my text</span>
+                        </label>
+                    </div>
+                    <div class="templates-grid" id="templatesGrid"></div>
+                </section>
+
                 <section class="section-card">
                     <div class="section-header">
                         <span class="section-title">Bilingual Name & Script</span>
@@ -382,16 +398,19 @@
                     </div>
 
                     <div class="font-pairing-block">
-                        <span class="font-pairing-label">Quick pairings</span>
-                        <div class="font-pairing-grid" id="fontPairingGrid" role="group" aria-label="Recommended font pairings">
+                        <span class="font-pairing-label">Bundled Vector Pairings (True SVG)</span>
+                        <div class="font-pairing-grid is-cols-2" id="fontPairingGrid" role="group" aria-label="Recommended vector font pairings">
                             <button type="button" class="font-pair-button active" data-ar-font="Amiri" data-en-font="Montserrat" aria-pressed="true">
-                                <span class="pair-title">Bold</span><span class="pair-detail">Amiri · Montserrat</span>
+                                <span class="pair-title">Naskh Bold</span><span class="pair-detail">Amiri · Montserrat</span>
                             </button>
-                            <button type="button" class="font-pair-button" data-ar-font="Amiri" data-en-font="Bebas Neue" aria-pressed="false">
-                                <span class="pair-title">Tall</span><span class="pair-detail">Amiri · Bebas</span>
+                            <button type="button" class="font-pair-button" data-ar-font="Reem Kufi" data-en-font="Montserrat" aria-pressed="false">
+                                <span class="pair-title">Kufi Modern</span><span class="pair-detail">Reem Kufi · Montserrat</span>
+                            </button>
+                            <button type="button" class="font-pair-button" data-ar-font="Aref Ruqaa" data-en-font="Bebas Neue" aria-pressed="false">
+                                <span class="pair-title">Ruqaa Flow</span><span class="pair-detail">Aref Ruqaa · Bebas</span>
                             </button>
                             <button type="button" class="font-pair-button" data-ar-font="Amiri" data-en-font="Playfair Display" aria-pressed="false">
-                                <span class="pair-title">Classic</span><span class="pair-detail">Amiri · Playfair</span>
+                                <span class="pair-title">Classic Serif</span><span class="pair-detail">Amiri · Playfair</span>
                             </button>
                         </div>
                     </div>
@@ -405,10 +424,12 @@
                         <div class="field-group">
                             <label class="field-label" for="arFontSelect">Arabic Calligraphy</label>
                             <select id="arFontSelect" class="select-input" style="font-size: 12.5px;">
-                                <option value="Amiri">Amiri — elegant Naskh</option>
-                                <option value="Scheherazade New">Scheherazade — refined Naskh</option>
+                                <option value="Amiri">Amiri — elegant Naskh (Vector)</option>
+                                <option value="Reem Kufi">Reem Kufi — geometric Kufi (Vector)</option>
+                                <option value="Aref Ruqaa">Aref Ruqaa — flowing Ruqaa (Vector)</option>
+                                <option value="Scheherazade New">Scheherazade — refined Naskh (Vector)</option>
+                                <option value="Gulzar">Gulzar — flowing Nastaliq (Vector)</option>
                                 <option value="Markazi Text">Markazi Text — compact literary</option>
-                                <option value="Gulzar">Gulzar — flowing Nastaliq</option>
                             </select>
                         </div>
                         <div class="field-group">
@@ -802,6 +823,9 @@
                     <p class="section-hint">Bundle Phone, iPad, Desktop 4K, and Square wallpapers in one ZIP archive — zero external libraries.</p>
                     <button type="button" class="btn btn-primary" id="exportZipBtn" style="width: 100%;">
                         Export All 4 Devices (.zip)
+                    </button>
+                    <button type="button" class="btn" id="installAppBtn" style="width: 100%; display: none;">
+                        Install Khatt Studio App (Offline)
                     </button>
                 </section>
 

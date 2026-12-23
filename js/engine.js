@@ -1521,7 +1521,15 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         }
 
         const arLineHeight = arSize * 1.38;
-        const arBlockH = arLines.length > 1 ? (arLines.length - 1) * arLineHeight + arSize : arSize;
+        let arBlockH = arLines.length > 1 ? (arLines.length - 1) * arLineHeight + arSize : arSize;
+        if (layoutMode === 'emblem' && arBlockH > emblemRad * 1.25) {
+            const hRatio = (emblemRad * 1.25) / arBlockH;
+            arSize = Math.max(16, Math.floor(arSize * hRatio));
+            ctx.font = `${arWeight} ${arSize}px "${state.arFont}", "Amiri", serif`;
+            arWidth = Math.max(...arLines.map((line) => ctx.measureText(line).width), 0);
+            arBlockH = arLines.length > 1 ? (arLines.length - 1) * (arSize * 1.38) + arSize : arSize;
+        }
+        const fittedArLineHeight = arSize * 1.38;
 
         // Determine layout centers
         const stackGap = layoutMode === 'stacked' ? Math.max(arBlockH * 0.42, enSize * 0.95) + Math.max(14, H * 0.018) : 0;
@@ -1598,7 +1606,13 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
         const enOutlineW = Math.max(1.5, enSize * 0.048);
         const enAlpha = enOpacity / 100;
 
-        const paintEnglishChars = (targetCtx, charsToDraw, alphaOverride = enAlpha) => {
+        const isInkRevealFallback = Boolean(anim && anim.preset === 'ink-reveal');
+        const isBreathFallback = Boolean(anim && anim.preset === 'weave-breath');
+        const fbEnAlpha = isInkRevealFallback ? enAlpha * easeMotion(tAnim / 0.28) : enAlpha;
+        const fbArRevealLeft = isInkRevealFallback ? W * (1 - easeMotion((tAnim - 0.18) / 0.56)) : 0;
+        const fbBreathArY = isBreathFallback ? Math.sin(tAnim * Math.PI * 2 + Math.PI / 2) * (arSize * 0.035) : 0;
+
+        const paintEnglishChars = (targetCtx, charsToDraw, alphaOverride = fbEnAlpha) => {
             targetCtx.save();
             targetCtx.globalAlpha = alphaOverride;
             targetCtx.font = `${enWeight} ${enSize}px "${state.enFont}", sans-serif`;
@@ -1646,9 +1660,20 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
                 ctx.rotate(arAngleRad);
                 ctx.translate(-arCx, -arCy);
             }
+            if (isInkRevealFallback) {
+                const prevTransform = ctx.getTransform();
+                ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+                ctx.beginPath();
+                ctx.rect(fbArRevealLeft, 0, Math.max(0, W - fbArRevealLeft), H);
+                ctx.clip();
+                ctx.setTransform(prevTransform);
+            }
+            if (fbBreathArY) {
+                ctx.translate(0, fbBreathArY);
+            }
 
             const firstLineY = arLines.length > 1
-                ? arCy - ((arLines.length - 1) * arLineHeight) / 2
+                ? arCy - ((arLines.length - 1) * fittedArLineHeight) / 2
                 : arCy;
 
             if (arGlow > 0) {
@@ -1691,27 +1716,34 @@ function renderWallpaperToCanvas(canvas, logicalW, logicalH, renderScale, includ
 
         // Stacked layout renders clean non-overlapping lockup with delicate divider
         const allowWeave = layoutMode !== 'stacked';
+
+        // Save layout parameters for universal SVG export (knockout / arabic-front / stacked / Arabic-only)
+        const svgRenderOpts = {
+            W, H, cx, cy, arCx, arCy, enSize, arSize, arLines, arLineHeight: fittedArLineHeight,
+            letterBoxes, enFont: state.enFont, arFont: state.arFont,
+            enColor: state.enColor, arColor: state.arColor, maxArW,
+            bgColor: state.bgColor,
+            weaveMode: !allowWeave ? 'stacked' : state.weave,
+            weaveFlip: Boolean(state.weaveFlip),
+            crossingOverrides: state.crossingOverrides || null,
+            arAngleRad,
+            arAngleDeg: state.arAngle || 0,
+            arInkStyle: state.arInkStyle || 'flat',
+            enStyle,
+            enOpacity,
+            arGlow,
+            weaveShadow: Number(state.weaveShadow || 0),
+            anim,
+            svgBackdropMarkup: svgExtras.backdrop,
+            svgFrameMarkup: svgExtras.frame,
+            svgSubtitleMarkup: svgExtras.subtitle,
+        };
+        if (recordCrossings) window.__khattLastRenderSvgOpts = svgRenderOpts;
+
         const vectorRendered = Boolean(
             allowWeave && !skipVector && enStr && arStr &&
             ['through-weave', 'alternating'].includes(state.weave) &&
-            window.KhattVectorEngine?.renderWeave(ctx, {
-                W, H, cx, cy, arCx, arCy, enSize, arSize, arLines, arLineHeight,
-                letterBoxes, enFont: state.enFont, arFont: state.arFont,
-                enColor: state.enColor, arColor: state.arColor, maxArW,
-                weaveFlip: Boolean(state.weaveFlip),
-                crossingOverrides: state.crossingOverrides || null,
-                arAngleRad,
-                arAngleDeg: state.arAngle || 0,
-                arInkStyle: state.arInkStyle || 'flat',
-                enStyle,
-                enOpacity,
-                arGlow,
-                weaveShadow: Number(state.weaveShadow || 0),
-                anim,
-                svgBackdropMarkup: svgExtras.backdrop,
-                svgFrameMarkup: svgExtras.frame,
-                svgSubtitleMarkup: svgExtras.subtitle,
-            })
+            window.KhattVectorEngine?.renderWeave(ctx, svgRenderOpts)
         );
 
         if (vectorRendered) {

@@ -473,13 +473,18 @@
 
     async function exportVectorSvg() {
         const vector = window.KhattVectorEngine;
-        if (!vector || !vector.supportsPair(state.arFont, state.enFont) ||
-            !['through-weave', 'alternating'].includes(state.weave)) {
-            showToast('SVG export needs Bold, Tall, or Classic pairing with an alternating weave');
+        const hasAr = Boolean((state.arBaseText || '').trim());
+        const hasEn = Boolean((state.enText || '').trim());
+        if (!vector || (!hasAr && !hasEn)) {
+            showToast('Enter Arabic or English text before exporting SVG');
             return;
         }
-        if (!(state.enText || '').trim() || !(state.arBaseText || '').trim()) {
-            showToast('Enter both English and Arabic text before exporting SVG');
+        if (hasAr && !vector.supportsArabic?.(state.arFont)) {
+            showToast('Choose Amiri, Reem Kufi, Aref Ruqaa, Scheherazade, or Gulzar for SVG export');
+            return;
+        }
+        if (hasEn && !vector.supportsPair(hasAr ? state.arFont : 'Amiri', state.enFont)) {
+            showToast('Choose Montserrat, Bebas Neue, or Playfair Display for English SVG export');
             return;
         }
 
@@ -489,13 +494,18 @@
             button.textContent = 'Preparing…';
         }
         try {
-            const loaded = await vector.loadPair(state.arFont, state.enFont);
+            const loaded = await vector.loadPair(hasAr ? state.arFont : 'Amiri', hasEn ? state.enFont : 'Montserrat');
             if (!loaded) throw new Error('Outline fonts could not be loaded');
             const spec = DEVICES[state.device] || DEVICES.phone;
             const layoutCanvas = document.createElement('canvas');
             renderWallpaperToCanvas(layoutCanvas, spec.width, spec.height, 1, false);
             const mode = state.svgMode === 'full' ? 'full' : 'lettering';
-            const markup = vector.getLatestSvg(mode);
+            let markup = (state.layoutMode !== 'stacked' && hasAr && hasEn && ['through-weave', 'alternating'].includes(state.weave))
+                ? vector.getLatestSvg(mode)
+                : null;
+            if (!markup && window.__khattLastRenderSvgOpts && typeof vector.generateSimpleSvg === 'function') {
+                markup = vector.generateSimpleSvg(window.__khattLastRenderSvgOpts, mode === 'full');
+            }
             if (!markup) throw new Error('This composition could not be converted to SVG');
             const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
             const slug = (state.enText || 'khatt').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'khatt';
@@ -503,7 +513,7 @@
             showToast(mode === 'full' ? 'Downloaded Full Wallpaper SVG' : 'Downloaded editable vector lettering');
         } catch (error) {
             console.error('SVG export error:', error);
-            showToast('SVG export failed — try Bold, Tall, or Classic pairing');
+            showToast('SVG export failed — choose a bundled vector font pairing');
         } finally {
             if (button) {
                 button.disabled = false;
@@ -1495,6 +1505,115 @@
         });
     }
 
+    function applyStudioTemplate(tpl) {
+        if (!tpl) return;
+        commitUndoCheckpoint(true);
+        const keepText = Boolean(document.getElementById('templateKeepTextToggle')?.checked);
+        const pal = PALETTES.find((p) => p.id === tpl.paletteId);
+        const nextSnap = {
+            ...currentSnapshot(),
+            v: 4,
+            en: keepText ? state.enText : tpl.en,
+            ar: keepText ? state.arBaseText : tpl.ar,
+            d: tpl.device || state.device,
+            lm: tpl.layoutMode || 'interlocked',
+            w: tpl.weave || 'through-weave',
+            p: tpl.paletteId || state.paletteId,
+            bg: pal ? pal.bg : state.bgColor,
+            ec: pal ? pal.en : state.enColor,
+            ac: pal ? pal.ar : state.arColor,
+            bs: tpl.bgStyle || 'solid',
+            pat: tpl.pattern || 'none',
+            po: typeof tpl.patternOpacity === 'number' ? tpl.patternOpacity : 45,
+            fr: tpl.frame || 'none',
+            flr: tpl.flourish || 'none',
+            ink: tpl.arInkStyle || 'flat',
+            af: tpl.arFont || 'Amiri',
+            ef: tpl.enFont || 'Montserrat',
+            esl: tpl.enStyle || 'solid',
+            eo: typeof tpl.enOpacity === 'number' ? tpl.enOpacity : 100,
+            ag: typeof tpl.arGlow === 'number' ? tpl.arGlow : 0,
+            ws: typeof tpl.weaveShadow === 'number' ? tpl.weaveShadow : 35,
+            gr: typeof tpl.grain === 'number' ? tpl.grain : 12,
+            k: keepText ? state.kashida : (typeof tpl.kashida === 'number' ? tpl.kashida : 45),
+            ang: typeof tpl.arAngle === 'number' ? tpl.arAngle : 0,
+            ox: 0,
+            o: -2,
+            co: {},
+            ey: keepText ? state.eyebrowText : (tpl.eyebrowText || ''),
+            sub: keepText ? state.showSubtitle : Boolean(tpl.showSubtitle),
+            scu: keepText ? state.subtitleCustom : Boolean(tpl.subtitleText),
+            st: keepText ? state.subtitleText : (tpl.subtitleText || ''),
+            mp: tpl.motionPreset || 'none',
+            pk: 'custom',
+        };
+        applySnapshot(nextSnap);
+        document.querySelectorAll('#templatesGrid .template-card').forEach((c) => {
+            c.classList.toggle('active', c.dataset.tpl === tpl.id);
+        });
+        if (tpl.motionPreset && tpl.motionPreset !== 'none') startMotionLoop();
+        else if (motionPlaying) stopMotionLoop();
+        preloadCanvasFonts().then(renderLivePreview);
+        showToast(`Applied "${tpl.name}" template`);
+    }
+
+    function buildTemplatesGrid() {
+        const grid = document.getElementById('templatesGrid');
+        if (!grid || !window.STUDIO_TEMPLATES) return;
+        grid.innerHTML = '';
+        window.STUDIO_TEMPLATES.forEach((tpl) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'template-card';
+            btn.dataset.tpl = tpl.id;
+            const thumb = document.createElement('canvas');
+            thumb.className = 'template-thumb';
+            thumb.width = 240;
+            thumb.height = 164;
+            const meta = document.createElement('div');
+            meta.className = 'template-meta';
+            meta.innerHTML = `<span class="template-name">${tpl.name}</span><span class="template-tag">${tpl.tag}</span>`;
+            btn.appendChild(thumb);
+            btn.appendChild(meta);
+            btn.addEventListener('click', () => applyStudioTemplate(tpl));
+            grid.appendChild(btn);
+
+            const pal = PALETTES.find((p) => p.id === tpl.paletteId) || PALETTES[0];
+            if (typeof window.renderStateSnapshot === 'function') {
+                window.renderStateSnapshot(thumb, 120, 82, 2, {
+                    enText: tpl.en,
+                    arBaseText: tpl.ar,
+                    layoutMode: tpl.layoutMode,
+                    weave: tpl.weave,
+                    bgColor: pal.bg,
+                    enColor: pal.en,
+                    arColor: pal.ar,
+                    bgStyle: tpl.bgStyle,
+                    pattern: tpl.pattern,
+                    patternOpacity: tpl.patternOpacity,
+                    frame: tpl.frame,
+                    flourish: tpl.flourish,
+                    arInkStyle: tpl.arInkStyle,
+                    arFont: tpl.arFont,
+                    enFont: tpl.enFont,
+                    enStyle: tpl.enStyle,
+                    enOpacity: tpl.enOpacity,
+                    arGlow: tpl.arGlow,
+                    weaveShadow: tpl.weaveShadow,
+                    grain: tpl.grain,
+                    kashida: tpl.kashida,
+                    arAngle: tpl.arAngle,
+                    arOffsetX: 0,
+                    offsetY: -2,
+                    eyebrowText: '',
+                    showSubtitle: false,
+                    device: 'square',
+                    crossingOverrides: {},
+                });
+            }
+        });
+    }
+
     function inspireMe() {
         commitUndoCheckpoint(true);
         const r = Math.random();
@@ -1576,7 +1695,7 @@
         }
         if (!vector.supportsPair(state.arFont, state.enFont)) {
             status.dataset.state = 'fallback';
-            status.lastElementChild.textContent = 'Canvas fallback · use Bold, Tall, or Classic for vector paths';
+            status.lastElementChild.textContent = 'Canvas fallback · use Amiri, Reem Kufi, Aref Ruqaa, Gulzar, or Scheherazade for SVG';
             return;
         }
         const failed = vector.hasFailedFont(state.arFont) || vector.hasFailedFont(state.enFont);
@@ -2364,11 +2483,38 @@
 
             if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(() => {
+                    buildTemplatesGrid();
                     renderLivePreview();
                     scheduleVariantThumbs();
                 });
+            } else {
+                buildTemplatesGrid();
             }
-            preloadCanvasFonts().then(() => renderLivePreview());
+            preloadCanvasFonts().then(() => {
+                buildTemplatesGrid();
+                renderLivePreview();
+            });
+
+            // Offline-Ready PWA Service Worker & Install Prompt
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            }
+            let deferredInstallPrompt = null;
+            const installBtn = document.getElementById('installAppBtn');
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                if (installBtn) installBtn.style.display = 'inline-flex';
+            });
+            if (installBtn) {
+                installBtn.addEventListener('click', async () => {
+                    if (!deferredInstallPrompt) return;
+                    deferredInstallPrompt.prompt();
+                    await deferredInstallPrompt.userChoice;
+                    deferredInstallPrompt = null;
+                    installBtn.style.display = 'none';
+                });
+            }
         } catch (err) {
             console.error('Initialization error:', err);
         }
